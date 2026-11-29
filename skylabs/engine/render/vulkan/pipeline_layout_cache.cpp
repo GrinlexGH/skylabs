@@ -38,8 +38,8 @@ const vk::raii::PipelineLayout& PipelineLayoutCache::GetLayout(PipelineLayoutInf
     createInfo.setPushConstantRanges(layoutInfo.pushConstants);
 
     vk::raii::PipelineLayout layout { *m_device, createInfo };
-    auto [insertedIt, _] = m_cache.try_emplace(std::move(layoutInfo), std::move(layout));
+    auto [it, _] = m_cache.try_emplace(std::move(layoutInfo), std::move(layout));
 
-    return insertedIt->second;
+    return it->second;
 }
 }

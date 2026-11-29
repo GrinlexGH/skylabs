@@ -124,12 +124,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineC
     depthStencil.minDepthBounds = 0.0f;
     depthStencil.maxDepthBounds = 0.0f;
 
-    // Descriptor heap
-    const bool useHeap = !options.heapMappings.empty();
-
-    vk::ShaderDescriptorSetAndBindingMappingInfoEXT mappingInfo { };
-    mappingInfo.setMappings(options.heapMappings);
-
     std::vector<vk::PipelineShaderStageCreateInfo> shaderCreateInfo { };
     shaderCreateInfo.reserve(options.shaders.size());
     for (auto& shader : options.shaders) {
@@ -137,7 +131,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineC
         ci.stage = shader->Stage();
         ci.module = **shader;
         ci.pName = "main";
-        if (useHeap) ci.pNext = &mappingInfo;
         shaderCreateInfo.push_back(ci);
     }
 
@@ -155,12 +148,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineC
     pipelineInfo.renderPass = nullptr;
     pipelineInfo.subpass = 0;
     pipelineInfo.basePipelineHandle = nullptr;
-
-    vk::PipelineCreateFlags2CreateInfo flags2 { };
-    if (useHeap) {
-        flags2.setFlags(vk::PipelineCreateFlagBits2::eDescriptorHeapEXT);
-        utils::vulkan::PrependPNext(pipelineInfo, flags2);
-    }
 
     vk::PipelineRenderingCreateInfo rendering = options.renderingInfo;
     utils::vulkan::PrependPNext(pipelineInfo, rendering);

@@ -32,7 +32,6 @@ struct DeviceCaps {
     bool maintenance5 = false;
     bool extendedFlags = false;
     bool memoryPriority = false;
-    bool descriptorHeap = false;
 };
 
 class Device {

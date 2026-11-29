@@ -183,7 +183,6 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
     // Features:
     //  maintenance5
     //  extendedFlags
-    //  descriptorHeap
     //
     // !!! DO NOT FORGET TO UPDATE EXTENSION FEATURES TO CORE FEATURES WHEN UPDATING API VERSION
 
@@ -202,12 +201,6 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
         caps.extendedFlags = physicalDevice.enable_extension_features_if_present(extendedFlags);
     }
 
-    if (physicalDevice.enable_extension_if_present(vk::EXTDescriptorHeapExtensionName)) {
-        vk::PhysicalDeviceDescriptorHeapFeaturesEXT descriptorHeap { };
-        descriptorHeap.descriptorHeap = vk::True;
-        caps.extendedFlags = physicalDevice.enable_extension_features_if_present(descriptorHeap);
-    }
-
     if (physicalDevice.enable_extension_if_present(vk::EXTMemoryPriorityExtensionName)) {
         vk::PhysicalDeviceMemoryPriorityFeaturesEXT memoryPriority { };
         memoryPriority.memoryPriority = vk::True;
@@ -220,7 +213,6 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
         }
     }
 
-    caps.descriptorHeap = false;
     vkb::DeviceBuilder builder { physicalDevice };
     return { .device = Unwrap(builder.build(), "Failed to create device"), .caps = caps };
 }

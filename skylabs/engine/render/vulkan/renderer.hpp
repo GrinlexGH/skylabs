@@ -57,23 +57,6 @@ private:
 
     InFlight<CommandBuffer> m_commandBuffers { nullptr };
 
-    // Heap
-    struct DescriptorHeap {
-        Buffer heap { nullptr };
-        vk::DeviceSize reservedOffset = 0;
-        vk::DeviceSize reservedSize = 0;
-    };
-
-    DescriptorHeap m_resourceHeap;
-    InFlight<vma::raii::VirtualAllocation> m_uboDescriptor { nullptr };
-    vma::raii::VirtualAllocation m_textureDescriptor { nullptr };
-
-    DescriptorHeap m_samplerHeap;
-    vma::raii::VirtualAllocation m_samplerDescriptor { nullptr };
-
-    Buffer m_descriptorAddresses { nullptr };
-
-    // Pool
     PipelineLayoutCache m_pipelineLayoutCache { nullptr };
     DescriptorLayoutCache m_descriptorLayoutCache { nullptr };
     vk::raii::DescriptorPool m_descriptorPool { nullptr };
