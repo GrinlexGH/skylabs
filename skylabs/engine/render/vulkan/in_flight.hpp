@@ -1,4 +1,8 @@
 #pragma once
+#include <cassert>
+#include <cstddef>
+#include <vector>
+
 #include <vulkan/vulkan.hpp>
 
 namespace sk::render::vulkan {
@@ -28,20 +32,20 @@ public:
     }
 
     template <typename... Args>
-    explicit InFlight(const InFlightContext& context, Args&&... args) : m_context(&context) {
+    explicit InFlight(const InFlightContext& context, const Args&... args) : m_context(&context) {
         m_data.reserve(context.FrameCount());
         for (std::size_t i = 0; i < context.FrameCount(); ++i) {
-            m_data.emplace_back(std::forward<Args>(args)...);
+            m_data.emplace_back(args...);
         }
     }
 
     template <typename... Args>
-    void Emplace(const InFlightContext& context, Args&&... args) {
+    void Emplace(const InFlightContext& context, const Args&... args) {
         m_context = &context;
         m_data.clear();
         m_data.reserve(context.FrameCount());
         for (std::size_t i = 0; i < context.FrameCount(); ++i) {
-            m_data.emplace_back(std::forward<Args>(args)...);
+            m_data.emplace_back(args...);
         }
     }
 
