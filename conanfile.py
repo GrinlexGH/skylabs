@@ -11,24 +11,20 @@ class SkylabsRecipe(ConanFile):
     package_type = "application"
 
     default_options = {
-        "tracy/*:enabled": False
+        "tracy/*:enabled": False,
     }
 
     def build_requirements(self):
-        self.tool_requires("slang/2026.22.1")
+        self.tool_requires("slang/2026.24")
 
     def requirements(self):
-        self.requires("entt/4.0.0")
         self.requires("fmt/12.2.1")
         self.requires("glm/1.0.3")
         self.requires("sdl/3.4.22")
         self.requires("sdl_image/3.4.10")
-        self.requires("sdl_mixer/3.2.6")
-        self.requires("sdl_ttf/3.2.2")
-        self.requires("tinyobjloader/2.0.0rc13")
         self.requires("tracy/0.15.0")
-        self.requires("vk-bootstrap/1.4.369")
-        self.requires("vulkan-headers/1.4.370")
+        self.requires("vk-bootstrap/1.4.370")
+        self.requires("vulkan-headers/1.4.371")
         self.requires("vulkan-memory-allocator/3.5.0")
         self.requires("vulkan-memory-allocator-hpp/3.5.0+1")
 
