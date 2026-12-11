@@ -1,5 +1,6 @@
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 
+#include <array>
 #include <ranges>
 
 #include "skylabs/engine/utils.hpp"
