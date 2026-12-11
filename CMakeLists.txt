@@ -122,8 +122,8 @@ add_compile_definitions(
 #     directory structure under "Sources".
 #   - Files located outside the target's source directory are placed under
 #     "External".
-#   - Files from a file set named "generated" (header or source) and
-#     precompiled-header files (cmake_pch.*) are placed under "Generated".
+#   - Files from a file set named "generated" (header or source) are placed
+#     under "Generated".
 #
 # Parameters:
 #   VS_STARTUP                  Set target as Visual Studio default startup project
@@ -184,8 +184,6 @@ function(skylabs_target_setup_ide target_name)
         get_target_property(generated_files ${target_name} SOURCE_SET_generated)
         source_group("Generated" FILES ${generated_files})
     endif()
-
-    source_group("Generated" REGULAR_EXPRESSION "cmake_pch.*")
 
     get_target_property(target_type ${target_name} TYPE)
     if(ARG_VS_STARTUP AND ("${target_type}" STREQUAL "EXECUTABLE") AND (CMAKE_GENERATOR MATCHES "Visual Studio .*"))
