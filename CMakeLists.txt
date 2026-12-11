@@ -528,3 +528,19 @@ set_property(TARGET SDL3::Headers PROPERTY SYSTEM TRUE)
 # Skylabs
 include_directories("${PROJECT_SOURCE_DIR}")
 add_subdirectory(skylabs)
+
+# CPack
+set(CPACK_VERBATIM_VARIABLES ON)
+set(CPACK_PACKAGE_NAME "${SKYLABS_NAME}")
+set(CPACK_PACKAGE_VENDOR "${SKYLABS_COMPANY}")
+set(CPACK_PACKAGE_VERSION "${SKYLABS_VERSION}")
+set(CPACK_PACKAGE_HOMEPAGE_URL "${SKYLABS_HOMEPAGE}")
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/packages")
+
+if(WIN32)
+    set(CPACK_GENERATOR "ZIP")
+else()
+    set(CPACK_GENERATOR "TGZ")
+endif()
+
+include(CPack)
