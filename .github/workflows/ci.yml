@@ -117,7 +117,7 @@ jobs:
         run: |
           $args = @()
           if ('${{ runner.os }}' -eq 'Windows') {
-              $args += @('-s', 'compiler.runtime_type=Release')
+              $args += @('-s', 'compiler.runtime_type=Debug')
           }
 
           conan install . `
