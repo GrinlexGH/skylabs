@@ -1,8 +1,7 @@
-cmake_minimum_required(VERSION 4.4)
+cmake_minimum_required(VERSION 4.5)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_COLOR_DIAGNOSTICS ON)
-set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 project(Skylabs HOMEPAGE_URL "https://grinlexstudios.ru" VERSION 2026.0.0 LANGUAGES CXX C)
 
@@ -52,8 +51,11 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
+# Workaround for using C++ 23 standard module on Android
+# I hope they update the NDK soon and fix it (11.12.2026)
 if(ANDROID)
-    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+    string(APPEND CMAKE_CXX_FLAGS " -D__BIONIC_CTYPE_INLINE=inline")
+    string(REGEX REPLACE [[-D_FORTIFY_SOURCE(=[^ ]+)?]] "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
 set(CMAKE_INSTALL_RPATH "\$ORIGIN/../lib")
