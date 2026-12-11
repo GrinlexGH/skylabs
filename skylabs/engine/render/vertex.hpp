@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <glm/glm.hpp>
 
 enum class VertexFormat : std::uint8_t {
