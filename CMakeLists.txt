@@ -15,7 +15,6 @@ if(ANDROID)
 endif()
 
 get_property(IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-set(SKYLABS_INSTALL_SUBDIR $<$<BOOL:${IS_MULTI_CONFIG}>:$<CONFIG>/>)
 set(SKYLABS_BUILD_DIR ${CMAKE_BINARY_DIR}/built/$<$<BOOL:${IS_MULTI_CONFIG}>:$<CONFIG>/>)
 
 set(SKYLABS_NAME ${PROJECT_NAME})
@@ -210,8 +209,7 @@ endfunction()
 #     they are also copied into the app's jniLibs directory.
 #
 # Install step:
-#   - Installs the target to the given destinations, prefixed with
-#     SKYLABS_INSTALL_SUBDIR.
+#   - Installs the target to the given destinations.
 #   - When not cross-compiling, resolves and installs runtime dependencies,
 #     excluding system libraries but keeping the MSVC/UCRT runtime DLLs.
 #   - Installs the target's PDB file when building with MSVC.
@@ -291,14 +289,14 @@ function(skylabs_target_setup_install target_name)
 
     install(TARGETS ${target_name}
         ${runtime_dependencies_args}
-        ARCHIVE DESTINATION ${SKYLABS_INSTALL_SUBDIR}${archive_dest}
-        LIBRARY DESTINATION ${SKYLABS_INSTALL_SUBDIR}${library_dest}
-        RUNTIME DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
+        ARCHIVE DESTINATION ${archive_dest}
+        LIBRARY DESTINATION ${library_dest}
+        RUNTIME DESTINATION ${runtime_dest}
     )
 
     install(
         FILES $<$<BOOL:${MSVC}>:$<TARGET_PDB_FILE:${target_name}>>
-        DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
+        DESTINATION ${runtime_dest}
         OPTIONAL
     )
 
@@ -315,9 +313,9 @@ function(skylabs_target_setup_install target_name)
         )
 
         install(IMPORTED_RUNTIME_ARTIFACTS ${ARG_RUNTIME_PLUGINS}
+            LIBRARY DESTINATION ${library_dest}
+            RUNTIME DESTINATION ${runtime_dest}
             RUNTIME_DEPENDENCY_SET
-            LIBRARY DESTINATION ${SKYLABS_INSTALL_SUBDIR}${library_dest}
-            RUNTIME DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
         )
 
         if(ANDROID)
@@ -352,9 +350,7 @@ function(skylabs_install_directories target_name)
     set(multiValueArgs DIRECTORIES)
     cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
-    install(DIRECTORY ${ARG_DIRECTORIES}
-        DESTINATION ${SKYLABS_INSTALL_SUBDIR}${ARG_DESTINATION}
-    )
+    install(DIRECTORY ${ARG_DIRECTORIES} DESTINATION ${ARG_DESTINATION})
 
     if(ANDROID)
         foreach(dir ${ARG_DIRECTORIES})
@@ -390,9 +386,7 @@ function(skylabs_install_files target_name)
     set(multiValueArgs FILES)
     cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
-    install(FILES ${ARG_FILES}
-        DESTINATION ${SKYLABS_INSTALL_SUBDIR}${ARG_DESTINATION}
-    )
+    install(FILES ${ARG_FILES} DESTINATION ${ARG_DESTINATION})
 
     if(ANDROID)
         add_custom_command(TARGET ${target_name} POST_BUILD
@@ -505,7 +499,7 @@ function(skylabs_configure_target target_name)
 endfunction()
 
 # Install assets
-install(DIRECTORY ${SKYLABS_ROOT_DIR}/assets DESTINATION ${SKYLABS_INSTALL_SUBDIR}.)
+install(DIRECTORY ${SKYLABS_ROOT_DIR}/assets DESTINATION .)
 
 # Third party libraries
 if(ANDROID)
