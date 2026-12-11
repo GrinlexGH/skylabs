@@ -1,6 +1,7 @@
-#include <SDL3/SDL_vulkan.h>
-
 #include "skylabs/engine/sdl/vulkan.hpp"
+
+#include <SDL3/SDL_vulkan.h>
+#include <fmt/format.h>
 
 namespace sk::sdl::vulkan {
 std::span<const char* const> GetInstanceExtensions() {

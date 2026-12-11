@@ -3,14 +3,14 @@
 typedef int (*main_t)(int argc, char* argv[]);
 
 #if defined(PLATFORM_WINDOWS)
-#include <conio.h>
+#include <windows.h>
+
+#include <commctrl.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <windows.h>
-#include <commctrl.h>
-#include <shellapi.h>
+#include <wchar.h>
 
 static void SkPresentError(const wchar_t* msg) {
     TASKDIALOGCONFIG tdc = { 0 };
@@ -277,14 +277,13 @@ int main(void) {
 }
 
 #elif defined(PLATFORM_LINUX)
+#include <dlfcn.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <dlfcn.h>
 #include <unistd.h>
 
 #define COUNT_OF(arr) (sizeof(arr) / sizeof((arr)[0]))
@@ -366,6 +365,7 @@ cleanup:
 }
 
 #elif defined(PLATFORM_ANDROID)
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_loadso.h>
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_main.h>

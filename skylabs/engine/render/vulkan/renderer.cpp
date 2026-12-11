@@ -1,13 +1,11 @@
-#include <thread>
+#include "skylabs/engine/render/vulkan/renderer.hpp"
 
-#include <glm/glm.hpp>
 #include <glm/gtx/type_aligned.hpp>
 #include <tracy/Tracy.hpp>
 
 #include "skylabs/engine/logging.hpp"
 #include "skylabs/engine/render/vulkan/descriptor_writer.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
-#include "skylabs/engine/render/vulkan/renderer.hpp"
 
 namespace {
 struct ViewProjection {

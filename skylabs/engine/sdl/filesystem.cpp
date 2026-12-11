@@ -1,7 +1,8 @@
+#include "skylabs/engine/sdl/filesystem.hpp"
+
 #include <SDL3_image/SDL_image.h>
 
 #include "skylabs/engine/logging.hpp"
-#include "skylabs/engine/sdl/filesystem.hpp"
 
 namespace {
 SDL_PixelFormat ToPixelFormat(const sk::filesystem::ImageFormat format) {

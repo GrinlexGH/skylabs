@@ -1,6 +1,7 @@
+#include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
+
 #include <ranges>
 
-#include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 #include "skylabs/engine/utils.hpp"
 
 namespace {

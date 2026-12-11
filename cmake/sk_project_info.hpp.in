@@ -1,6 +1,6 @@
 #pragma once
 
-namespace project_info {
+namespace sk::project_info {
     constexpr auto kName = "@SKYLABS_NAME@";
     constexpr auto kGameName = "@SKYLABS_GAME_NAME@";
     constexpr auto kCompany = "@SKYLABS_COMPANY@";

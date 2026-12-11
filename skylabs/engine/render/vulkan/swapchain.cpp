@@ -1,7 +1,7 @@
-#include <VkBootstrap.h>
-
-#include "skylabs/engine/logging.hpp"
 #include "skylabs/engine/render/vulkan/swapchain.hpp"
+
+#include <VkBootstrap.h>
+#include <fmt/ranges.h>
 
 namespace {
 vk::SurfaceCapabilitiesKHR SurfaceCapabilities(const vk::raii::PhysicalDevice& physicalDevice,

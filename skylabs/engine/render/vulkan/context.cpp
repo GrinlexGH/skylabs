@@ -1,10 +1,12 @@
+#include "skylabs/engine/render/vulkan/context.hpp"
+
 #include <flat_map>
 
 #include <VkBootstrap.h>
+#include <fmt/ranges.h>
 
-#include "project_info.hpp"
+#include "sk_project_info.hpp"
 #include "skylabs/engine/logging.hpp"
-#include "skylabs/engine/render/vulkan/context.hpp"
 
 // Contract:
 //  1. You choose target required Vulkan API version and write WHOLE code only for it
@@ -69,13 +71,14 @@ vkb::Instance CreateInstance(const sk::render::vulkan::IOSAdapter* osAdapter) {
     //
     // !!! DO NOT FORGET TO UPDATE EXTENSION FEATURES TO CORE FEATURES WHEN UPDATING API VERSION
 
-    constexpr std::uint32_t appVersion = vk::makeApiVersion(
-        0, project_info::kVersionMajor, project_info::kVersionMinor, project_info::kVersionPatch);
+    constexpr std::uint32_t appVersion =
+        vk::makeApiVersion(0, sk::project_info::kVersionMajor, sk::project_info::kVersionMinor,
+                           sk::project_info::kVersionPatch);
 
     vkb::InstanceBuilder instanceBuilder;
-    instanceBuilder.set_app_name(project_info::kGameName)
+    instanceBuilder.set_app_name(sk::project_info::kGameName)
         .set_app_version(appVersion)
-        .set_engine_name(project_info::kName)
+        .set_engine_name(sk::project_info::kName)
         .set_engine_version(appVersion)
         .require_api_version(kApiVersion);
 

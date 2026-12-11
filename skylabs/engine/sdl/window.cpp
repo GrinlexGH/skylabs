@@ -1,7 +1,10 @@
+#include "skylabs/engine/sdl/window.hpp"
+
 #include <stdexcept>
 
+#include <fmt/format.h>
+
 #include "skylabs/engine/sdl/sdl.hpp"
-#include "skylabs/engine/sdl/window.hpp"
 
 namespace sk::sdl {
 Window::Window(const char* title, const int w, const int h, const SDL_WindowFlags flags) {

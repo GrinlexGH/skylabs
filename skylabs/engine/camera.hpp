@@ -1,6 +1,6 @@
 #pragma once
-#include <glm/glm.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/glm.hpp>
 
 namespace sk {
 class Camera {

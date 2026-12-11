@@ -1,5 +1,3 @@
-#include <ranges>
-
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 
 namespace {

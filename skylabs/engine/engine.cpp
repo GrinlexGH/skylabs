@@ -1,10 +1,16 @@
+#include "skylabs/engine/engine.hpp"
+
 #include <tracy/Tracy.hpp>
 
-#include "skylabs/engine/engine.hpp"
-#include "skylabs/engine/os.hpp"
+#include "skylabs/engine/logging.hpp"
 #include "skylabs/engine/sdl/filesystem.hpp"
-#include "skylabs/engine/sdl/log_sink.hpp"
 #include "skylabs/engine/sdl/sdl.hpp"
+
+#ifdef PLATFORM_ANDROID
+#include "skylabs/engine/sdl/log_sink.hpp"
+#else
+#include "skylabs/engine/os.hpp"
+#endif
 
 namespace sk {
 void Engine::Run() {
@@ -77,7 +83,9 @@ void Engine::Run() {
 void Engine::OnEvent(const input::Event& event) {
     return event | utils::Overloaded {
         [&](input::QuitEvent) { m_quit = true; },
-        [&](input::DeviceResetEvent) { m_renderer->OnDeviceReset(); },
+        [&](input::DeviceResetEvent) {
+            if (m_renderer) m_renderer->OnDeviceReset();
+        },
         [&](const input::MouseMotionEvent& e) { m_camera.ProcessMouseMovement(e.dx, -e.dy); },
         [&](const input::KeyEvent e) {
             if (!e.down) return;
@@ -130,7 +138,7 @@ void Engine::ReportFPS(const float deltaTimeMs) {
 }
 
 void Engine::DrawFrame(const float deltaTimeMs) {
-    if (m_window.IsRenderAvailable()) {
+    if (m_renderer && m_window.IsRenderAvailable()) {
         m_renderer->BeginFrame();
         m_renderer->Draw(m_camera.ViewMatrix(), m_camera.Fov(), deltaTimeMs);
         m_renderer->EndFrame();

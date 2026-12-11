@@ -39,8 +39,7 @@ void Fatal(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Error(const Category category, fmt::format_string<Args...> fmt,
-           Args&&... args) {
+void Error(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eError, fmt, std::forward<Args>(args)...);
 }
 
@@ -50,8 +49,7 @@ void Error(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Warning(const Category category, fmt::format_string<Args...> fmt,
-             Args&&... args) {
+void Warning(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eWarning, fmt, std::forward<Args>(args)...);
 }
 
@@ -61,8 +59,7 @@ void Warning(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Info(const Category category, fmt::format_string<Args...> fmt,
-          Args&&... args) {
+void Info(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eInfo, fmt, std::forward<Args>(args)...);
 }
 
@@ -72,8 +69,7 @@ void Info(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Debug(const Category category, fmt::format_string<Args...> fmt,
-           Args&&... args) {
+void Debug(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eDebug, fmt, std::forward<Args>(args)...);
 }
 
@@ -83,8 +79,7 @@ void Debug(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Verbose(const Category category, fmt::format_string<Args...> fmt,
-             Args&&... args) {
+void Verbose(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eVerbose, fmt, std::forward<Args>(args)...);
 }
 
@@ -94,8 +89,7 @@ void Verbose(fmt::format_string<Args...> fmt, Args&&... args) {
 }
 
 template <typename... Args>
-void Trace(const Category category, fmt::format_string<Args...> fmt,
-           Args&&... args) {
+void Trace(const Category category, fmt::format_string<Args...> fmt, Args&&... args) {
     DoLog(category, Level::eTrace, fmt, std::forward<Args>(args)...);
 }
 

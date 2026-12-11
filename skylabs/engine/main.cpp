@@ -1,4 +1,8 @@
+#include <fmt/base.h>
+
+#ifdef TRACY_ENABLE
 #include <tracy/Tracy.hpp>
+#endif
 
 #include "sk_engine_export.h"
 #include "skylabs/engine/engine.hpp"

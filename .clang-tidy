@@ -34,10 +34,17 @@ Checks: >
   readability-convert-member-functions-to-static,
   readability-inconsistent-declaration-parameter-name,
 
+  misc-include-cleaner,
+
   clang-analyzer-*,
+  -clang-analyzer-optin.*,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 
 CheckOptions:
+  # Don't need because we are going to move to modules
+  - key: misc-include-cleaner.MissingIncludes
+    value: false
+
   - key: bugprone-multi-level-implicit-pointer-conversion.EnableInC
     value: false
 
@@ -94,5 +101,5 @@ CheckOptions:
     value: 'g_'
 
 WarningsAsErrors: ''
-HeaderFilterRegex: 'skylabs/**/*.*'
+HeaderFilterRegex: '.*skylabs[/\\].*'
 FormatStyle: file

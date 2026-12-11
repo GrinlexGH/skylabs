@@ -1,8 +1,12 @@
+#include "skylabs/engine/logging.hpp"
+
 #include <chrono>
 #include <cstdio>
 #include <vector>
 
-#include "skylabs/engine/logging.hpp"
+#include <fmt/chrono.h>  // IWYU pragma: keep
+#include <fmt/color.h>
+
 #include "skylabs/engine/os.hpp"
 
 namespace {

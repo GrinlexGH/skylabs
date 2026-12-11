@@ -1,9 +1,10 @@
+#include "skylabs/engine/sdl/context.hpp"
+
 #include <mutex>
 #include <stdexcept>
 #include <utility>
 
-#include "project_info.hpp"
-#include "skylabs/engine/sdl/context.hpp"
+#include "sk_project_info.hpp"
 
 namespace sk::sdl {
 Context::Context(const SDL_InitFlags flags) {
@@ -11,11 +12,11 @@ Context::Context(const SDL_InitFlags flags) {
     std::call_once(metaFlag, [] {
         SDL_SetLogPriority(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_TRACE);
 
-        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, project_info::kName);
-        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING, project_info::kVersion);
-        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING, project_info::kCompany);
-        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_COPYRIGHT_STRING, project_info::kCopyright);
-        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_URL_STRING, project_info::kHomepage);
+        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, sk::project_info::kName);
+        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING, sk::project_info::kVersion);
+        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING, sk::project_info::kCompany);
+        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_COPYRIGHT_STRING, sk::project_info::kCopyright);
+        SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_URL_STRING, sk::project_info::kHomepage);
         SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_TYPE_STRING, "game");
 
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft");

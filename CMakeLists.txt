@@ -530,6 +530,10 @@ find_package(VulkanHeaders CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator-Hpp CONFIG REQUIRED)
 
+# Forces the use of angle brackets for SDL includes
+# https://github.com/libsdl-org/SDL/issues/16907
+set_property(TARGET SDL3::Headers PROPERTY SYSTEM TRUE)
+
 # Skylabs
 include_directories("${PROJECT_SOURCE_DIR}")
 add_subdirectory(skylabs)

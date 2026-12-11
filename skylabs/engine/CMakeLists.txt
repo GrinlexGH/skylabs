@@ -4,7 +4,7 @@ set(CURRENT_TARGET_NAME engine)
 add_library(${CURRENT_TARGET_NAME} MODULE)
 set_target_properties(${CURRENT_TARGET_NAME} PROPERTIES PREFIX "" IMPORT_PREFIX "")
 
-configure_file(${SKYLABS_ROOT_DIR}/cmake/project_info.hpp.in project_info.hpp @ONLY)
+configure_file(${SKYLABS_ROOT_DIR}/cmake/sk_project_info.hpp.in sk_project_info.hpp @ONLY)
 
 target_sources(${CURRENT_TARGET_NAME}
     PRIVATE
@@ -34,7 +34,9 @@ target_sources(${CURRENT_TARGET_NAME}
         render/vulkan/pipeline_layout_cache.cpp
         render/vulkan/descriptor_layout_cache.cpp
         render/vulkan/descriptor_writer.cpp
-    FILE_SET HEADERS FILES
+    FILE_SET HEADERS
+    BASE_DIRS ${SKYLABS_ROOT_DIR}
+    FILES
         utils.hpp
         window.hpp
         event_pump.hpp
@@ -70,7 +72,7 @@ target_sources(${CURRENT_TARGET_NAME}
     BASE_DIRS ${CMAKE_CURRENT_BINARY_DIR}
     FILES
         ${CMAKE_CURRENT_BINARY_DIR}/sk_${CURRENT_TARGET_NAME}_export.h
-        ${CMAKE_CURRENT_BINARY_DIR}/project_info.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/sk_project_info.hpp
 )
 
 target_precompile_headers(${CURRENT_TARGET_NAME} PRIVATE pch.hpp)
