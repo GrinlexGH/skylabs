@@ -15,15 +15,15 @@
 
 ## Prerequisites
 
-| Tool             | Requirement                                                      |
-|------------------|------------------------------------------------------------------|
-| **CMake**        | Latest version                                                   |
-| **Ninja**        | Latest version                                                   |
-| **C++ Compiler** | Windows MSVC / Clang / MinGW (GCC or Clang) / Linux GCC or Clang |
-| **Conan**        | 2.x, installed via `pip`, which always will be the latest        |
+| Tool             | Requirement                                                             |
+|------------------|-------------------------------------------------------------------------|
+| **CMake**        | Latest version                                                          |
+| **Ninja**        | Latest version                                                          |
+| **C++ Compiler** | Latest Windows MSVC / Clang / MinGW (GCC or Clang) / Linux GCC or Clang |
+| **Conan**        | 2.x, installed via `pip`, which always will be the latest               |
 
 > [!TIP]
-> It is highly recommended to check out [Scoop](https://scoop.sh/), an incredibly convenient package manager for Windows.
+> It is highly recommended to check out [Scoop](https://scoop.sh/) on Windows. You can download everything you need for building on Windows through it.
 
 You can use your package manager to install [CMake](https://cmake.org/download/) and [Ninja](https://github.com/ninja-build/ninja/releases).
 
@@ -58,7 +58,7 @@ It's required even though you'll pass a custom profile via `-pr`, because Conan 
 
 ---
 
-**Register the local recipe index**:
+**Register the local recipe index:**
 
 ```bash
 conan remote add skylabs ./conan/conan-recipes -t local-recipes-index -f
@@ -162,7 +162,7 @@ After any of the above, finish the build the same way regardless of toolchain:
 
 ```bash
 cmake --preset conan-debug # or conan-default
-cmake --build build
+cmake --build --preset conan-debug
 ```
 
 ## Missing `.pdb` Files
@@ -178,3 +178,5 @@ The best way to build an Android project is to use Android Studio.
 That is certainly what I use. In principle, a standard Android SDK and NDK (downloaded manually) combined with command-line Gradle should work, but I haven't verified this myself.
 
 You shouldn't run into any build issue, just follow the instructions in Android Studio. Everything there is intuitive I guess.
+
+I've set up a Gradle task that automatically installs dependencies via Conan, so you just need to complete all the steps above up to and including "**Register the local recipe index**".

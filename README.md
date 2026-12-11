@@ -48,6 +48,7 @@ git submodule update --init --recursive
 2. **Register the git hooks:**
    ```bash
    pre-commit install
+    ```
 
 Hooks will run automatically before every git commit. To run checks manually on all files:
 
@@ -73,7 +74,7 @@ See detailed guide in [BUILD.md](docs/BUILD.md)
 ### 🦐 0. Install requirements
 
 > [!TIP]
-> It is highly recommended to check out [Scoop](https://scoop.sh/), an incredibly convenient package manager for Windows.
+> It is highly recommended to check out [Scoop](https://scoop.sh/), an incredibly convenient package manager for Windows. You can download everything you need for building on Windows through it.
 
 On Windows, it is recommended to use [Visual Studio](https://visualstudio.microsoft.com/) with [LLVM/Clang](https://github.com/llvm/llvm-project/releases).
 
@@ -100,9 +101,7 @@ conan profile detect --force
 
 ---
 
-**Add the local remote:**
-
-This project uses a custom Conan recipe index.
+**Add the local recipes index:**
 
 ```bash
 conan remote add skylabs ./conan/conan-recipes -t local-recipes-index -f
@@ -125,6 +124,7 @@ conan config install ./conan/conan-config/config
 
 ```bash
 # Install dependencies
+
 # For Windows
 conan install . -pr clang-llvm -r skylabs -r conancenter -s build_type=Debug -s compiler.runtime_type=Debug --build=missing
 
@@ -135,7 +135,7 @@ conan install . -pr clang-linux -r skylabs -r conancenter -s build_type=Debug --
 cmake --preset conan-debug
 
 # Build
-cmake --build build
+cmake --build --preset conan-debug
 ```
 
 ## 📚 References & Resources

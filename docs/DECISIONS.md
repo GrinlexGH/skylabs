@@ -95,11 +95,13 @@ For the actual remote-registration command, see [`BUILD.md`](./BUILD.md#one-time
 
 ### Artifactory Server
 
-To avoid recompiling on my laptop and PC every time, I set up my own [Artifactory server](https://docs.conan.io/2/tutorial/conan_repositories/setting_up_conan_remotes/artifactory/artifactory_ce_cpp.html). It's configured like a regular Docker server.
+To avoid recompiling on my laptop and PC every time, I've set up my own [Artifactory server](https://docs.conan.io/2/tutorial/conan_repositories/setting_up_conan_remotes/artifactory/artifactory_ce_cpp.html). It's configured like a regular Docker server.
 
 It works very poorly on NTFS, and the built-in Derby database sometimes prevents it from starting correctly when the server is suddenly shut down.
 
 To fix all this, I use PostgreSQL as a separate Docker service, install the server on a BTRFS partition on my laptop with CachyOS.
+
+I haven't been using it lately because that fucking Java eats up all the RAM, and besides, I don't need to recompile dependencies all that often.
 
 # Debugging And Launching
 
@@ -189,7 +191,7 @@ I manually copy them via `add_custom_command`:
 
 ## CMake Install
 
-You can configure a complete installation of the entire project into a single folder, because why not? It's convenient to have a portable project folder for quickly sharing with a friend or a VM.
+You can configure a complete installation of the entire project into a single folder, because why not? It's convenient to have a portable project folder for quickly sharing with a friend, a VM or creating CI artifacts.
 
 CMake 3.21 provides a very convenient feature that allows you to copy all dependencies to the output folder, both on Windows and Linux:
 
@@ -197,6 +199,7 @@ CMake 3.21 provides a very convenient feature that allows you to copy all depend
     set(runtime_dependencies_args "")
     if(NOT CMAKE_CROSSCOMPILING)
        set(runtime_lookup_directories "")
+
        if(WIN32)
           list(APPEND runtime_lookup_directories "${CONAN_RUNTIME_LIB_DIRS}")
           cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH CXX_COMPILER_BIN_DIR)
@@ -220,14 +223,15 @@ CMake 3.21 provides a very convenient feature that allows you to copy all depend
           POST_INCLUDE_REGEXES
                 "[Vv][Cc][Rr][Uu][Nn][Tt][Ii][Mm][Ee].*" "[Mm][Ss][Vv][Cc][Pp].*"
                 "[Cc][Oo][Nn][Cc][Rr][Tt].*" "[Uu][Cc][Rr][Tt][Bb][Aa][Ss][Ee].*"
+                "[\\/]libc\\+\\+\.so\..*" "[\\/]libc\\+\\+abi\.so\..*"
        )
     endif()
 
     install(TARGETS ${target_name}
        ${runtime_dependencies_args}
-       ARCHIVE DESTINATION ${SKYLABS_INSTALL_SUBDIR}${archive_dest}
-       LIBRARY DESTINATION ${SKYLABS_INSTALL_SUBDIR}${library_dest}
-       RUNTIME DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
+       ARCHIVE DESTINATION ${archive_dest}
+       LIBRARY DESTINATION ${library_dest}
+       RUNTIME DESTINATION ${runtime_dest}
     )
 ```
 
@@ -251,9 +255,8 @@ For DLL plugins, I manually do `install(IMPORTED_RUNTIME_ARTIFACTS)`:
        # ...
 
        install(IMPORTED_RUNTIME_ARTIFACTS ${ARG_RUNTIME_PLUGINS}
-          RUNTIME_DEPENDENCY_SET
-          LIBRARY DESTINATION ${SKYLABS_INSTALL_SUBDIR}${library_dest}
-          RUNTIME DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
+          LIBRARY DESTINATION ${library_dest}
+          RUNTIME DESTINATION ${runtime_dest}
        )
     endif()
 ```
@@ -262,15 +265,14 @@ And don't forget about `.pdb`'s:
 ```cmake
     install(
        FILES $<$<BOOL:${MSVC}>:$<TARGET_PDB_FILE:${target_name}>>
-       DESTINATION ${SKYLABS_INSTALL_SUBDIR}${runtime_dest}
+       DESTINATION ${runtime_dest}
        OPTIONAL
     )
 ```
 
 And don't forget about the assets:
-
 ```cmake
-install(DIRECTORY ${SKYLABS_ROOT_DIR}/assets DESTINATION ${SKYLABS_INSTALL_SUBDIR}.)
+install(DIRECTORY ${SKYLABS_ROOT_DIR}/assets DESTINATION .)
 ```
 
 # CMake Structure
@@ -284,7 +286,7 @@ I wasn't originally planning on supporting Android, but I had nothing better to 
 
 ## SDL Android Project
 
-Since I use Conan with my custom recipes, I initially created a symlink to the Java source code in my Android project. This turned out to be ineffective, as there are files like `AndroidManifest.xml` that the user must override, but they are also updated by the library.
+Since I use Conan with my custom recipes, I initially created a symlink to the SDL's Java source code in my Android project. This turned out to be ineffective, as there are files like `AndroidManifest.xml` that the user must override, but they are also updated by the library.
 
 So I decided to simply move the Android project to a submodule and manually update SDL.
 
@@ -293,6 +295,8 @@ So I decided to simply move the Android project to a submodule and manually upda
 The Gradle task written [here](https://docs.conan.io/2/examples/cross_build/android/android_studio.html#build-gradle) is complete naive crap.
 
 I [wrote](../android/app/build.gradle.kts) my own and _slightly_ tweaked the build dependencies so that Conan would build the libraries before syncing with Android Studio.
+
+I'm also trying to use the new C++23 standard module feature, but the paths in the JSON file that describes the locations of the standard module files are broken in the NDK, so I'm manually creating this JSON file from scratch.
 
 ## Copying Runtime Plugins And Custom Files
 
@@ -332,9 +336,7 @@ function(skylabs_install_directories target_name)
     set(multiValueArgs DIRECTORIES)
     cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
-    install(DIRECTORY ${ARG_DIRECTORIES}
-        DESTINATION ${SKYLABS_INSTALL_SUBDIR}${ARG_DESTINATION}
-    )
+    install(DIRECTORY ${ARG_DIRECTORIES} DESTINATION ${ARG_DESTINATION})
 
     if(ANDROID)
         foreach(dir ${ARG_DIRECTORIES})
@@ -365,9 +367,7 @@ function(skylabs_install_files target_name)
     set(multiValueArgs FILES)
     cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
-    install(FILES ${ARG_FILES}
-        DESTINATION ${SKYLABS_INSTALL_SUBDIR}${ARG_DESTINATION}
-    )
+    install(FILES ${ARG_FILES} DESTINATION ${ARG_DESTINATION})
 
     if(ANDROID)
         add_custom_command(TARGET ${target_name} POST_BUILD
