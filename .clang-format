@@ -2,6 +2,9 @@
 Language: Cpp
 BasedOnStyle: Google
 
+# Fix double line ending on Windows
+LineEnding: LF
+
 # Imo 80 is too small
 ColumnLimit: 105
 
@@ -18,14 +21,23 @@ Cpp11BracedListStyle: false
 SpaceInEmptyBraces: Always
 
 # Include sorting
-IncludeBlocks: Preserve
+SortIncludes:
+  Enabled: true
+  IgnoreCase: false
+IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^<[Ww]indows\.h>'
+  - Regex: '^<[^./]+>$'
     Priority: 1
-  - Regex: '^<.*'
+
+  - Regex: '^<[Ww]indows\.h>$'
     Priority: 2
-  - Regex: '^".*'
+
+  - Regex: '^<.*>$'
     Priority: 3
-  - Regex: '.*'
+
+  - Regex: '^"(skylabs/|sk_).*"'
     Priority: 4
+
+  - Regex: '^".*"'
+    Priority: 5
 ...
