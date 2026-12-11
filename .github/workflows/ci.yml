@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            profile: clang-linux
+            artifact_name: skylabs-linux-x64-Debug
+            artifact_path: build/Debug/packages/skylabs-linux-x64-Debug.*
+
+          - name: Windows
+            os: windows-2025-vs2026
+            profile: clang-llvm
+            artifact_name: skylabs-windows-x64-Debug
+            artifact_path: build/Debug/packages/skylabs-windows-x64-Debug.*
+
+          - name: Android
+            os: ubuntu-latest
+            artifact_name: skylabs-android-arm64-Debug
+            artifact_path: android/app/build/outputs/apk/debug/skylabs-android-arm64-Debug.apk
+
+    steps:
+      - name: Checkout code
+        uses: nschloe/action-cached-lfs-checkout@v1
+        with:
+          enableCrossOsArchive: true
+
+      - name: Init submodules
+        shell: pwsh
+        run: |
+          $subs = @('conan/conan-recipes', 'conan/conan-config')
+          if ('${{ matrix.name }}' -eq 'Android') { $subs += 'android' }
+          git submodule update --init --depth 1 @subs
+
+      - name: Setup CMake and Ninja
+        uses: lukka/get-cmake@v4.5.1
+        with:
+          cmakeVersion: latest
+          ninjaVersion: latest
+
+      - name: Setup LLVM
+        if: matrix.name != 'Android'
+        uses: ZhongRuoyu/setup-llvm@v0
+        with:
+          llvm-version: 23
+
+      - name: Setup Java
+        if: matrix.name == 'Android'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Android SDK
+        if: matrix.name == 'Android'
+        uses: android-actions/setup-android@v4
+
+      - name: Setup Gradle
+        if: matrix.name == 'Android'
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Conan
+        uses: conan-io/setup-conan@v1
+        with:
+          config_urls: conan/conan-config/config
+          cache_packages: true
+
+      - name: Check tool versions
+        shell: pwsh
+        run: |
+          $tools = @('cmake', 'ninja', 'conan')
+
+          if ('${{ matrix.name }}' -eq 'Android') {
+              $tools += 'java'
+          } else {
+              $tools += 'clang'
+          }
+
+          foreach ($tool in $tools) {
+              & $tool --version
+              Write-Host ""
+          }
+
+          if ('${{ matrix.name }}' -eq 'Android') {
+              Write-Host "ANDROID_HOME=$($env:ANDROID_HOME)"
+              Write-Host "ANDROID_NDK_HOME=$($env:ANDROID_NDK_HOME)"
+          }
+
+      - name: Add Skylabs Conan remote
+        shell: pwsh
+        run: conan remote add skylabs ./conan/conan-recipes -t local-recipes-index -f
+
+      - name: Configure Conan Dependencies
+        if: matrix.name != 'Android'
+        shell: pwsh
+        env:
+          SKYLABS_CONAN_LLVM_ROOT: ${{ env.LLVM_PATH }}
+        run: |
+          $args = @()
+          if ('${{ runner.os }}' -eq 'Windows') {
+              $args += @('-s', 'compiler.runtime_type=Release')
+          }
+
+          conan install . `
+              -pr:a ${{ matrix.profile }} `
+              -r skylabs -r conancenter `
+              -s build_type=Debug `
+              -cc core:non_interactive=True `
+              -c tools.cmake.cmaketoolchain:generator=Ninja `
+              --build=missing @args
+
+      - name: Configure, build & package
+        if: matrix.name != 'Android'
+        shell: pwsh
+        run: |
+          cmake --preset conan-debug
+          cmake --build --preset conan-debug
+          cpack --config build/Debug/CPackConfig.cmake -D CPACK_PACKAGE_FILE_NAME=${{ matrix.artifact_name }}
+
+      - name: Build Android APK
+        if: matrix.name == 'Android'
+        working-directory: android
+        run: |
+          printf 'cmake.dir=%s\n' "$(dirname "$(dirname "$(command -v cmake)")")" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/${{ matrix.artifact_name }}.apk
+
+      - name: Clean Conan cache
+        shell: pwsh
+        run: |
+          conan cache clean "*" --source --build --temp
+          conan remove "*" --lru=4w --confirm
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ matrix.artifact_path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
