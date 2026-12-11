@@ -52,6 +52,7 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 # Workaround for using C++ 23 standard module on Android
 # I hope they update the NDK soon and fix it (11.12.2026)
+# https://github.com/android/ndk/issues/2119#issuecomment-4724370030
 if(ANDROID)
     string(APPEND CMAKE_CXX_FLAGS " -D__BIONIC_CTYPE_INLINE=inline")
     string(REGEX REPLACE [[-D_FORTIFY_SOURCE(=[^ ]+)?]] "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
