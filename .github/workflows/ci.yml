@@ -82,6 +82,7 @@ jobs:
         with:
           config_urls: conan/conan-config/config
           cache_packages: true
+          cache_key: ${{ matrix.name }}
 
       - name: Check tool versions
         shell: pwsh
