@@ -261,6 +261,7 @@ function(skylabs_target_setup_install target_name)
     set(runtime_dependencies_args "")
     if(NOT CMAKE_CROSSCOMPILING)
         set(runtime_lookup_directories "")
+
         if(WIN32)
             list(APPEND runtime_lookup_directories "${CONAN_RUNTIME_LIB_DIRS}")
             cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH CXX_COMPILER_BIN_DIR)
@@ -284,6 +285,7 @@ function(skylabs_target_setup_install target_name)
             POST_INCLUDE_REGEXES
                 "[Vv][Cc][Rr][Uu][Nn][Tt][Ii][Mm][Ee].*" "[Mm][Ss][Vv][Cc][Pp].*"
                 "[Cc][Oo][Nn][Cc][Rr][Tt].*" "[Uu][Cc][Rr][Tt][Bb][Aa][Ss][Ee].*"
+                "[\\/]libc\\+\\+\.so\..*" "[\\/]libc\\+\\+abi\.so\..*"
         )
     endif()
 
@@ -315,7 +317,6 @@ function(skylabs_target_setup_install target_name)
         install(IMPORTED_RUNTIME_ARTIFACTS ${ARG_RUNTIME_PLUGINS}
             LIBRARY DESTINATION ${library_dest}
             RUNTIME DESTINATION ${runtime_dest}
-            RUNTIME_DEPENDENCY_SET
         )
 
         if(ANDROID)
