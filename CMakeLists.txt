@@ -468,7 +468,12 @@ function(skylabs_configure_target target_name)
     endif()
 
     if(WIN32 AND ("${target_type}" STREQUAL "EXECUTABLE"))
-        target_sources(${target_name} PRIVATE ${SKYLABS_ROOT_DIR}/cmake/win32.manifest)
+        if(MINGW)
+            target_sources(${target_name} PRIVATE "${SKYLABS_ROOT_DIR}/cmake/win32.rc")
+        else()
+            target_sources(${target_name} PRIVATE "${SKYLABS_ROOT_DIR}/cmake/win32.manifest")
+        endif()
+
         target_link_libraries(${target_name} PRIVATE comctl32)
     endif()
 
