@@ -1,3 +1,5 @@
+# ruff: disable[RUF012]
+
 import shutil
 from pathlib import Path
 
@@ -29,7 +31,7 @@ class SkylabsRecipe(ConanFile):
         self.requires("vulkan-memory-allocator-hpp/3.5.0+1")
 
         if self.settings.os == "Android":
-            self.requires("vulkan-validation-layers-android/1.4.363.1")
+            self.requires("vulkan-validation-layers-android/1.4.370.0")
 
     def generate(self):
         deps = CMakeConfigDeps(self)
