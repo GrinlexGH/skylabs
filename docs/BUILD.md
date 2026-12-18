@@ -175,8 +175,11 @@ This  hook is installed as part of [`conan config install`](#one-time-setup).
 
 The best way to build an Android project is to use Android Studio.
 
-That is certainly what I use. In principle, a standard Android SDK and NDK (downloaded manually) combined with command-line Gradle should work, but I haven't verified this myself.
+> [!NOTE]
+> Always open Android Studio project in [android](../android) folder, not [skylabs](..)!
 
-You shouldn't run into any build issue, just follow the instructions in Android Studio. Everything there is intuitive I guess.
+Standalone Android SDK and NDK combined with command-line Gradle also should work.
 
 I've set up a Gradle task that automatically installs dependencies via Conan, so you just need to complete all the steps above up to and including "**Register the local recipe index**".
+
+Since the project uses a C++23 standard module, the Android version can only be compiled on Linux. Currently, this is achieved through some workarounds (see [build.gradle.kts](../android/app/build.gradle.kts:61)). Hopefully, Clang will be updated to version 23 in the future.
