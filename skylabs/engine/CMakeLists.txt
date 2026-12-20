@@ -34,6 +34,7 @@ target_sources(${CURRENT_TARGET_NAME}
         render/vulkan/pipeline_layout_cache.cpp
         render/vulkan/descriptor_layout_cache.cpp
         render/vulkan/descriptor_writer.cpp
+        render/vulkan/bindless.cpp
     FILE_SET HEADERS
     BASE_DIRS ${SKYLABS_ROOT_DIR}
     FILES
@@ -68,6 +69,7 @@ target_sources(${CURRENT_TARGET_NAME}
         render/vulkan/pipeline_layout_cache.hpp
         render/vulkan/descriptor_layout_cache.hpp
         render/vulkan/descriptor_writer.hpp
+        render/vulkan/bindless.hpp
     FILE_SET generated TYPE HEADERS
     BASE_DIRS ${CMAKE_CURRENT_BINARY_DIR}
     FILES
