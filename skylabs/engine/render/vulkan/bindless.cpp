@@ -1,13 +1,21 @@
 #include "skylabs/engine/render/vulkan/bindless.hpp"
 
-namespace sk::render::vulkan {
-Bindless::Bindless(const Context& context) {
+namespace {
+vk::PhysicalDeviceDescriptorIndexingProperties GetIndexingProperties(
+    const vk::raii::PhysicalDevice& physicalDevice) {
     vk::PhysicalDeviceDescriptorIndexingProperties indexingProperties { };
     vk::PhysicalDeviceProperties2 properties2 { };
     properties2.pNext = &indexingProperties;
-    context.PhysicalDevice().getProperties2(&properties2);
+    physicalDevice.getProperties2(&properties2);
+    return indexingProperties;
+}
+}
 
-    std::uint32_t descriptorCount = indexingProperties.maxDescriptorSetUpdateAfterBindSampledImages;
+namespace sk::render::vulkan {
+Bindless::Bindless(const Context& context) {
+    const vk::PhysicalDeviceDescriptorIndexingProperties props =
+        GetIndexingProperties(context.PhysicalDevice());
+    const std::uint32_t descriptorCount = props.maxDescriptorSetUpdateAfterBindSampledImages;
 
     vk::DescriptorSetLayoutBinding binding { };
     binding.binding = 0;
@@ -15,8 +23,10 @@ Bindless::Bindless(const Context& context) {
     binding.descriptorType = vk::DescriptorType::eSampledImage;
     binding.stageFlags = vk::ShaderStageFlagBits::eFragment;
 
-    vk::DescriptorSetLayoutCreateInfo layoutInfo { };
-    layoutInfo.setBindings({ binding });
-    layoutInfo.flags = vk::DescriptorSetLayoutCreateFlagBits::eUpdateAfterBindPool;
+    vk::DescriptorSetLayoutCreateInfo setLayoutInfo { };
+    setLayoutInfo.setBindings({ binding });
+    setLayoutInfo.flags = vk::DescriptorSetLayoutCreateFlagBits::eUpdateAfterBindPool;
+
+    m_setLayout = vk::raii::DescriptorSetLayout { *context.GetDevice(), setLayoutInfo };
 }
 }
