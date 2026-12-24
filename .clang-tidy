@@ -41,10 +41,6 @@ Checks: >
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 
 CheckOptions:
-  # Don't need because we are going to move to modules
-  - key: misc-include-cleaner.MissingIncludes
-    value: false
-
   - key: bugprone-multi-level-implicit-pointer-conversion.EnableInC
     value: false
 

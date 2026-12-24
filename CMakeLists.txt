@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 4.5)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_COLOR_DIAGNOSTICS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 project(Skylabs HOMEPAGE_URL "https://grinlexstudios.ru" VERSION 2026.0.0 LANGUAGES CXX C)
 
@@ -502,6 +503,11 @@ install(DIRECTORY ${SKYLABS_ROOT_DIR}/assets DESTINATION .)
 
 # Third party libraries
 if(ANDROID)
+    # Android Studio CIDR fails Gradle sync on target_precompile_headers
+    # https://issuetracker.google.com/issues/187448826
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+
+    # Search libraries not only in NDK, but in the system
     set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
     set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM BOTH)
     set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)

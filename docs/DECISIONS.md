@@ -22,7 +22,8 @@ In this file, I'll be describing the issues and topics I encountered while writi
    - [Copying Runtime Plugins And Custom Files](#copying-runtime-plugins-and-custom-files)
    - [CMAKE_FIND_ROOT_PATH_MODE_XXXXXXX](#cmake_find_root_path_mode_xxxxxxx)
    - [Android Studio Project Detection](#android-studio-project-detection)
-7. [Why C17](#)
+7. [Why C17](#why-c17)
+7. [C++ Named Modules](#c-named-modules)
 
 
 ## Build Configurations
@@ -296,7 +297,7 @@ The Gradle task written [here](https://docs.conan.io/2/examples/cross_build/andr
 
 I [wrote](../android/app/build.gradle.kts) my own and _slightly_ tweaked the build dependencies so that Conan would build the libraries before syncing with Android Studio.
 
-I'm also trying to use the new C++23 standard module feature, but the paths in the JSON file that describes the locations of the standard module files are broken in the NDK, so I'm manually creating this JSON file from scratch.
+~~I'm also trying to use the new C++23 standard module feature, but the paths in the JSON file that describes the locations of the standard module files are broken in the NDK, so I'm manually creating this JSON file from scratch.~~ (See [C++ Named Modules](#c-named-modules).)
 
 ## Copying Runtime Plugins And Custom Files
 
@@ -419,3 +420,17 @@ I spent several days fixing this...
 # Why C17
 
 C23 support is very weak, especially for MSVC. Moreover, features like `auto` or `nullptr` can very easily trigger false positives in Clang-Tidy.
+
+# C++ Named Modules
+
+Since I love everything new, I want to add support for C++ named modules in the future.
+
+With the release of CMake 4.5.0 in November 2026, non-experimental support for `import std` and module support for imported targets appeared. It would seem that we can go and implement the modules right now, but there are still several big problems regarding them.
+
+Firstly, on Windows clangd with `--experimental-modules-support` is very slow. So much so that it is impossible to use it.
+
+Secondly, Android NDK uses Clang 21 with broken paths to standard modules, as well as a critical problem described [here](https://github.com/android/ndk/issues/2119). Also on Windows, standard modules in the NDK are completely absent, which makes compilation completely impossible.
+
+It is also worth mentioning that the modules only work with the Ninja generator. But this is not such a big problem, since Ninja is compatible with all compilers that this project uses.
+
+As a result, I'm waiting for LLVM and Google to fix these two problems, because with them it is impossible to conveniently and happily develop this project (24.12.2026)

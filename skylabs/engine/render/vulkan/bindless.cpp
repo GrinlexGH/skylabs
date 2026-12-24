@@ -1,20 +1,21 @@
 #include "skylabs/engine/render/vulkan/bindless.hpp"
 
+#include <cstdint>
+
 namespace {
-vk::PhysicalDeviceDescriptorIndexingProperties GetIndexingProperties(
+vk::PhysicalDeviceVulkan12Properties GetIndexingProperties(
     const vk::raii::PhysicalDevice& physicalDevice) {
-    vk::PhysicalDeviceDescriptorIndexingProperties indexingProperties { };
+    vk::PhysicalDeviceVulkan12Properties vulkan12Properties { };
     vk::PhysicalDeviceProperties2 properties2 { };
-    properties2.pNext = &indexingProperties;
+    properties2.pNext = &vulkan12Properties;
     physicalDevice.getProperties2(&properties2);
-    return indexingProperties;
+    return vulkan12Properties;
 }
 }
 
 namespace sk::render::vulkan {
 Bindless::Bindless(const Context& context) {
-    const vk::PhysicalDeviceDescriptorIndexingProperties props =
-        GetIndexingProperties(context.PhysicalDevice());
+    const vk::PhysicalDeviceVulkan12Properties props = GetIndexingProperties(context.PhysicalDevice());
     const std::uint32_t descriptorCount = props.maxDescriptorSetUpdateAfterBindSampledImages;
 
     vk::DescriptorSetLayoutBinding binding { };
