@@ -1,115 +1,88 @@
-# shaders
-set(CURRENT_TARGET_NAME shaders)
+add_custom_target(shaders ALL)
 
-# skylabs_add_slang_shader(
-#     <artifact_list_var_name> <source_list_var_name>
+if(ANDROID)
+    set(SHADERS_OUT_ROOT "${SKYLABS_ANDROID_ASSETS_DIR}/shaders")
+else()
+    set(SHADERS_OUT_ROOT "${SKYLABS_BUILD_DIR}/shaders")
+endif()
+
+# skylabs_add_slang_shader(<target>
 #     SOURCE <shader_path>
-#     STAGE <stage>
-#     [OUT_NAME <filename>] [DEFINES <definitions>...] [ENTRY <entry>]
+#     STAGES <stage>...
+#     [DEFINES <def>...]
 # )
-# Parameters:
-#   DEFINES                     Each passes to -D
-#   ENTRY                       Passes to --entry. Default is ${STAGE}Main
-#   OUT_NAME                    Name of the .spv file. Default is [SOURCE STEM].${STAGE}
-function(skylabs_add_slang_shader artifact_list source_list)
-    set(options "")
-    set(oneValueArgs SOURCE STAGE ENTRY OUT_NAME)
-    set(multiValueArgs DEFINES)
-    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+function(skylabs_add_slang_shader target)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "SOURCE" "STAGES;DEFINES")
 
-    if(NOT ARG_SOURCE OR NOT ARG_STAGE)
-        message(FATAL_ERROR "add_slang_shader: SOURCE and STAGE are required!")
-    endif()
-
-    if(NOT ARG_ENTRY)
-        set(ARG_ENTRY "${ARG_STAGE}Main")
+    if(NOT ARG_SOURCE OR NOT ARG_STAGES)
+        message(FATAL_ERROR "skylabs_add_slang_shader: SOURCE and STAGES are required")
     endif()
 
     set(shader_abs_path "${CMAKE_CURRENT_SOURCE_DIR}/${ARG_SOURCE}")
-
-    cmake_path(GET ARG_SOURCE STEM shader_name)
-    cmake_path(GET ARG_SOURCE PARENT_PATH shader_dir)
-
-    if(NOT ARG_OUT_NAME)
-        set(ARG_OUT_NAME "${shader_name}.${ARG_STAGE}")
-    endif()
-
-    set(shader_out_dir "${SKYLABS_BUILD_DIR}/shaders/${shader_dir}")
-    set(shader_out_path "${shader_out_dir}/${ARG_OUT_NAME}.spv")
-    set(depfile_dir "${CMAKE_CURRENT_BINARY_DIR}/${shader_dir}")
-    set(depfile_path "${depfile_dir}/${ARG_OUT_NAME}.d")
+    cmake_path(GET ARG_SOURCE STEM shader_stem)
+    cmake_path(GET ARG_SOURCE PARENT_PATH shader_rel_dir)
 
     set(compile_defines "")
     foreach(def IN LISTS ARG_DEFINES)
         list(APPEND compile_defines "-D" "${def}")
     endforeach()
 
-    # TODO: runtime compile
-    add_custom_command(
-        OUTPUT "${shader_out_path}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${shader_out_dir}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${depfile_dir}"
-        COMMAND slang::slangc
-            "${shader_abs_path}"
-            -entry "${ARG_ENTRY}"
-            -stage "${ARG_STAGE}"
-            -target spirv
-            -o "${shader_out_path}"
-            -depfile "${depfile_path}"
-            ${compile_defines}
-        DEPENDS "${shader_abs_path}"
-        DEPFILE "${depfile_path}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        COMMENT "Compiling Slang: ${ARG_SOURCE} [${ARG_STAGE} / ${ARG_ENTRY}] -> ${ARG_OUT_NAME}.spv"
-    )
+    set(depfile_root "${CMAKE_CURRENT_BINARY_DIR}/deps")
+    if(IS_MULTI_CONFIG)
+        string(APPEND depfile_root "/$<CONFIG>")
+    endif()
 
-    list(APPEND ${artifact_list} "${shader_out_path}")
-    set(${artifact_list} "${${artifact_list}}" PARENT_SCOPE)
+    set(stage_ext_vertex "vert")
+    set(stage_ext_fragment "frag")
+    set(stage_ext_compute "comp")
+    set(stage_ext_geometry "geom")
+    set(stage_ext_mesh "mesh")
+    set(stage_ext_amplification "task")
 
-    list(APPEND ${source_list} "${ARG_SOURCE}")
-    list(REMOVE_DUPLICATES ${source_list})
-    set(${source_list} "${${source_list}}" PARENT_SCOPE)
+    target_sources(${target} PRIVATE "${shader_abs_path}")
+
+    foreach(stage IN LISTS ARG_STAGES)
+        # All entries are named ${stage}Main
+        set(entry "${stage}Main")
+
+        if(DEFINED stage_ext_${stage})
+            set(out_name "${shader_stem}.${stage_ext_${stage}}")
+        else()
+            set(out_name "${shader_stem}.${stage}")
+        endif()
+
+        cmake_path(SET shader_out_dir NORMALIZE "${SHADERS_OUT_ROOT}/${shader_rel_dir}")
+        cmake_path(SET shader_out_path NORMALIZE "${shader_out_dir}/${out_name}.spv")
+        cmake_path(SET depfile_dir NORMALIZE "${depfile_root}/${shader_rel_dir}")
+        cmake_path(SET depfile_path NORMALIZE "${depfile_dir}/${out_name}.d")
+
+        # TODO: runtime compile
+        add_custom_command(
+            OUTPUT "${shader_out_path}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${shader_out_dir}" "${depfile_dir}"
+            COMMAND slang::slangc
+                "${shader_abs_path}"
+                -I "${CMAKE_CURRENT_SOURCE_DIR}"
+                -entry "${entry}"
+                -stage "${stage}"
+                -target spirv
+                -o "${shader_out_path}"
+                -depfile "${depfile_path}"
+                ${compile_defines}
+            DEPENDS "${shader_abs_path}"
+            DEPFILE "${depfile_path}"
+            COMMENT "Compiling Slang: ${ARG_SOURCE} [${stage} / ${entry}] -> ${out_name}.spv"
+            VERBATIM
+        )
+
+        target_sources(${target} PRIVATE "${shader_out_path}")
+    endforeach()
 endfunction()
 
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE shader.slang
-    STAGE fragment
-    OUT_NAME shader.frag
-)
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE shader.slang
-    STAGE vertex
-    OUT_NAME shader.vert
-)
+skylabs_add_slang_shader(shaders SOURCE shader.slang STAGES vertex fragment)
+skylabs_add_slang_shader(shaders SOURCE shaderSwapchain.slang STAGES vertex fragment)
+skylabs_add_slang_shader(shaders SOURCE triangle.slang STAGES vertex fragment)
 
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE shaderSwapchain.slang
-    STAGE fragment
-    OUT_NAME shaderSwapchain.frag
-)
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE shaderSwapchain.slang
-    STAGE vertex
-    OUT_NAME shaderSwapchain.vert
-)
-
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE triangle.slang
-    STAGE fragment
-    OUT_NAME triangle.frag
-)
-skylabs_add_slang_shader(shader_outputs shader_sources
-    SOURCE triangle.slang
-    STAGE vertex
-    OUT_NAME triangle.vert
-)
-
-add_custom_target(${CURRENT_TARGET_NAME} ALL
-    DEPENDS ${shader_outputs}
-    SOURCES ${shader_sources}
-)
-
-skylabs_install_directories(${CURRENT_TARGET_NAME}
-    DIRECTORIES ${SKYLABS_BUILD_DIR}/shaders
-    DESTINATION .
-)
+if(NOT ANDROID)
+    install(DIRECTORY "${SHADERS_OUT_ROOT}" DESTINATION .)
+endif()

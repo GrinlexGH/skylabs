@@ -1,9 +1,8 @@
-# ruff: disable[RUF012]
-
-import shutil
 from pathlib import Path
 
+from conan.tools.android import android_abi
 from conan.tools.cmake import CMakeConfigDeps, CMakeToolchain, cmake_layout
+from conan.tools.files import copy
 
 from conan import ConanFile
 
@@ -12,7 +11,7 @@ class SkylabsRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     package_type = "application"
 
-    default_options = {
+    default_options = {  # noqa: RUF012
         "tracy/*:enabled": False,
     }
 
@@ -30,58 +29,30 @@ class SkylabsRecipe(ConanFile):
         self.requires("vulkan-memory-allocator/3.5.0")
         self.requires("vulkan-memory-allocator-hpp/3.5.0+1")
 
-        if self.settings.os == "Android":
+        if self.settings.os == "Android" and self.settings.build_type == "Debug":
             self.requires("vulkan-validation-layers-android/1.4.370.0")
-
-    def generate(self):
-        deps = CMakeConfigDeps(self)
-        deps.generate()
-        tc = CMakeToolchain(self)
-        if self.settings.os == "Android":
-            self.create_vulkan_validation_symlink()
-        tc.generate()
 
     def layout(self):
         cmake_layout(self)
 
-    def create_vulkan_validation_symlink(self):
-        arch_map = {
-            "armv8": "arm64-v8a",
-            "armv7": "armeabi-v7a",
-            "x86": "x86",
-            "x86_64": "x86_64",
-        }
-        abi = arch_map.get(str(self.settings.arch))
-        if not abi:
-            return
+    def generate(self):
+        deps = CMakeConfigDeps(self)
+        deps.generate()
 
-        vvl_pkg = Path(
-            self.dependencies["vulkan-validation-layers-android"].package_path
+        tc = CMakeToolchain(self)
+        tc.generate()
+
+        if self.settings.os == "Android" and self.settings.build_type == "Debug":
+            self._copy_vulkan_validation_layers()
+
+    def _copy_vulkan_validation_layers(self):
+        abi = android_abi(self)
+        vvl = self.dependencies["vulkan-validation-layers-android"]
+        src = Path(vvl.package_folder) / abi
+        dst = Path(self.source_folder) / "android/app/src/debug/jniLibs" / abi
+        copy(
+            self,
+            "libVkLayer_khronos_validation.so",
+            src=str(src),
+            dst=str(dst),
         )
-
-        src = vvl_pkg / abi / "libVkLayer_khronos_validation.so"
-        dst = (
-            Path(self.source_folder)
-            / "android"
-            / "app"
-            / "src"
-            / "main"
-            / "jniLibs"
-            / abi
-            / "libVkLayer_khronos_validation.so"
-        )
-
-        self._copy(src, dst)
-
-    def _copy(self, src: Path, dst: Path):
-        if dst.exists() or dst.is_symlink():
-            if dst.is_dir() and not dst.is_symlink():
-                shutil.rmtree(dst)
-            else:
-                dst.unlink()
-
-        dst.parent.mkdir(parents=True, exist_ok=True)
-
-        shutil.copy2(src, dst)
-
-        self.output.info(f"Copied: {src} -> {dst}")

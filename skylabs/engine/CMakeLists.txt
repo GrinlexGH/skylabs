@@ -1,4 +1,6 @@
 # engine
+include(GenerateExportHeader)
+
 add_library(engine MODULE)
 set_target_properties(engine PROPERTIES PREFIX "" IMPORT_PREFIX "")
 
@@ -9,8 +11,8 @@ set(engine_export_macros
 #define SK_ENGINE_PUBLIC_INTERFACE extern \"C\" SK_ENGINE_EXPORT
 #define SK_ENGINE_PUBLIC_GLOBAL extern SK_ENGINE_EXPORT
 #define SK_ENGINE_PUBLIC_CLASS SK_ENGINE_EXPORT
-"
-)
+")
+
 generate_export_header(engine
     EXPORT_FILE_NAME "sk_engine_export.h"
     CUSTOM_CONTENT_FROM_VARIABLE engine_export_macros
