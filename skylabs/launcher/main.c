@@ -385,6 +385,7 @@ int main(int argc, char* argv[]) {
     main_t mainFunc = (main_t)(uintptr_t)SDL_LoadFunction(libHandle, "SkMain");
     if (!mainFunc) {
         SDL_Log("Failed to load library function:\n%s\n", SDL_GetError());
+        goto cleanup;
     }
 
     ret = mainFunc(argc, argv);
