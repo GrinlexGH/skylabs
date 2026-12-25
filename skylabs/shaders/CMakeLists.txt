@@ -109,8 +109,6 @@ add_custom_target(${CURRENT_TARGET_NAME} ALL
     SOURCES ${shader_sources}
 )
 
-skylabs_configure_target(${CURRENT_TARGET_NAME})
-
 skylabs_install_directories(${CURRENT_TARGET_NAME}
     DIRECTORIES ${SKYLABS_BUILD_DIR}/shaders
     DESTINATION .

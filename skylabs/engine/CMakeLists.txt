@@ -1,12 +1,23 @@
 # engine
-set(CURRENT_TARGET_NAME engine)
-
-add_library(${CURRENT_TARGET_NAME} MODULE)
-set_target_properties(${CURRENT_TARGET_NAME} PROPERTIES PREFIX "" IMPORT_PREFIX "")
+add_library(engine MODULE)
+set_target_properties(engine PROPERTIES PREFIX "" IMPORT_PREFIX "")
 
 configure_file(${SKYLABS_ROOT_DIR}/cmake/sk_project_info.hpp.in sk_project_info.hpp @ONLY)
 
-target_sources(${CURRENT_TARGET_NAME}
+set(engine_export_macros
+"
+#define SK_ENGINE_PUBLIC_INTERFACE extern \"C\" SK_ENGINE_EXPORT
+#define SK_ENGINE_PUBLIC_GLOBAL extern SK_ENGINE_EXPORT
+#define SK_ENGINE_PUBLIC_CLASS SK_ENGINE_EXPORT
+"
+)
+generate_export_header(engine
+    EXPORT_FILE_NAME "sk_engine_export.h"
+    CUSTOM_CONTENT_FROM_VARIABLE engine_export_macros
+    PREFIX_NAME "SK_"
+)
+
+target_sources(engine
     PRIVATE
     FILE_SET SOURCES FILES
         vma_implementation.cpp
@@ -73,13 +84,14 @@ target_sources(${CURRENT_TARGET_NAME}
     FILE_SET generated TYPE HEADERS
     BASE_DIRS ${CMAKE_CURRENT_BINARY_DIR}
     FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/sk_${CURRENT_TARGET_NAME}_export.h
+        ${CMAKE_CURRENT_BINARY_DIR}/sk_engine_export.h
         ${CMAKE_CURRENT_BINARY_DIR}/sk_project_info.hpp
 )
 
-add_dependencies(${CURRENT_TARGET_NAME} shaders)
+add_dependencies(engine shaders)
 
-target_link_libraries(${CURRENT_TARGET_NAME} PRIVATE
+target_link_libraries(engine PRIVATE
+    skylabs::options
     SDL3::SDL3
     SDL3_image::SDL3_image
     fmt::fmt
@@ -90,4 +102,13 @@ target_link_libraries(${CURRENT_TARGET_NAME} PRIVATE
     VulkanMemoryAllocator-Hpp::VulkanMemoryAllocator-Hpp
 )
 
-skylabs_configure_target(${CURRENT_TARGET_NAME} LIBRARY_DESTINATION $<IF:$<PLATFORM_ID:Windows>,bin,lib>)
+skylabs_copy_runtime_dlls(engine)
+
+install(TARGETS engine
+    RUNTIME_DEPENDENCY_SET skylabs_deps
+    LIBRARY DESTINATION $<IF:$<PLATFORM_ID:Windows>,bin,lib>
+)
+
+if(MSVC)
+    install(FILES $<TARGET_PDB_FILE:engine> DESTINATION bin OPTIONAL)
+endif()
