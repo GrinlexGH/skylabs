@@ -56,28 +56,11 @@ elseif(LINUX)
     set(CMAKE_INSTALL_RPATH "\$ORIGIN/../lib")
 endif()
 
-# Development environment defaults
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "")
-set(CMAKE_COLOR_DIAGNOSTICS ON CACHE BOOL "")
-set(CMAKE_DEBUGGER_WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" CACHE PATH "")
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
     set_property(CACHE CMAKE_INSTALL_PREFIX PROPERTY VALUE "${CMAKE_BINARY_DIR}/.install")
 endif()
 
-if(NOT ANDROID AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
-    set(_cc_link_dir "${PROJECT_SOURCE_DIR}/build")
-    if(NOT CMAKE_BINARY_DIR STREQUAL _cc_link_dir)
-        file(MAKE_DIRECTORY "${_cc_link_dir}")
-        file(CREATE_LINK
-            "${CMAKE_BINARY_DIR}/compile_commands.json"
-            "${_cc_link_dir}/compile_commands.json"
-            RESULT _cc_link_err
-            SYMBOLIC
-        )
-    endif()
-    unset(_cc_link_dir)
-    unset(_cc_link_err)
-endif()
+set(CMAKE_DEBUGGER_WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 
 # Project compiler & linker options
 add_library(skylabs_options INTERFACE)
