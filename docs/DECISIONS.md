@@ -108,7 +108,7 @@ I haven't been using it lately because that fucking Java eats up all the RAM, an
 
 Earlier versions of the build system relied on custom wrapper functions (`skylabs_configure_target`, `skylabs_target_setup_ide`, `skylabs_target_setup_install`, `skylabs_install_directories`) and global `add_compile_options()` / `add_compile_definitions()` calls. Over time, that turned into a miniature meta-build framework that hid what each target actually did.
 
-The guiding rule now is to keep the build simple and idiomatic - use CMake, Conan, and Gradle as intended instead of wrapping them in custom abstractions:
+The guiding rule now is to keep the build simple and idiomatic - use CMake, Conan, and Gradle as intended instead of wrapping them in custom abstractions (YAGNI):
 
 * **No god-functions:** Configure each target directly in its own `CMakeLists.txt` instead of hiding logic behind mega-wrappers.
 * **Target-oriented CMake:** Put shared flags, definitions, and standards in `skylabs::options` (`INTERFACE` target), not global `add_compile_*()` calls or mutated third-party targets.
