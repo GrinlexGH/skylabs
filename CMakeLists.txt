@@ -141,6 +141,12 @@ function(skylabs_copy_runtime_dlls target_name)
     endif()
 endfunction()
 
+function(skylabs_install_pdb target_name install_dir)
+    if(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+        install(FILES "$<TARGET_PDB_FILE:${target_name}>" DESTINATION "${install_dir}" OPTIONAL)
+    endif()
+endfunction()
+
 # Third-party dependencies
 if(ANDROID)
     # Android Studio CIDR fails Gradle sync on target_precompile_headers

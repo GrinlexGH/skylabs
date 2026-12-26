@@ -99,6 +99,4 @@ install(TARGETS engine
     LIBRARY DESTINATION $<IF:$<PLATFORM_ID:Windows>,bin,lib>
 )
 
-if(MSVC)
-    install(FILES $<TARGET_PDB_FILE:engine> DESTINATION bin OPTIONAL)
-endif()
+skylabs_install_pdb(engine bin)

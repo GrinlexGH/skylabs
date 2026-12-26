@@ -33,6 +33,4 @@ install(TARGETS launcher
     RUNTIME DESTINATION $<IF:$<PLATFORM_ID:Windows>,.,bin>
 )
 
-if(MSVC)
-    install(FILES $<TARGET_PDB_FILE:launcher> DESTINATION . OPTIONAL)
-endif()
+skylabs_install_pdb(launcher .)
