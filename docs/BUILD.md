@@ -6,7 +6,7 @@
 3. [Compiler Profiles](#compiler-profiles)
 4. [Building Per Toolchain](#building-per-toolchain)
     - [MSVC](#msvc)
-    - [Clang(-cl)](#clang-cl)
+    - [LLVM/Clang](#llvmclang)
     - [MinGW](#mingw)
     - [Linux](#linux)
 5. [Missing `.pdb` Files](#missing-pdb-files)
@@ -85,7 +85,6 @@ conan config install ./conan/conan-config/config
 |-----------------|-------------------------------------|-----------|--------------------------------------------------------------------------------|
 | `msvc-18`       | MSVC                                | MSVC STL  | Default on Windows                                                             |
 | `clang-llvm`    | LLVM's clang (standalone install)   | MSVC STL  | Better codegen than MSVC                                                       |
-| `clang-cl-18`   | Clang-cl bundled with Visual Studio | MSVC STL  | Integrates poorly even with its native Visual Studio. It exists because it can |
 | `clang-clang64` | MSYS2 Clang, `clang64` environment  | libc++    | MinGW-flavored, for fun or experements                                         |
 | `gcc-ucrt64`    | MSYS2 GCC, `ucrt64` environment     | libstdc++ | MinGW-flavored, for fun or experements                                         |
 | `clang-linux`   | Clang                               | libc++    |                                                                                |
@@ -113,21 +112,17 @@ The STL container ABI literally changes between debug and release runtimes.
 
 MSVC has an amazing debugger in Visual Studio, but terrible IntelliSense and code generation.
 
-### Clang(-cl)
+### LLVM/Clang
 
 ```bash
-# Standalone LLVM/clang
 conan install . -pr clang-llvm -r skylabs -r conancenter -s build_type=Debug -s compiler.runtime_type=Debug --build=missing
-
-# Clang-cl bundled with Visual Studio
-conan install . -pr clang-cl-18 -r skylabs -r conancenter -s build_type=Debug -s compiler.runtime_type=Debug --build=missing
 ```
 
 Recommended way to build on Windows is `clang-llvm` profile.
 
 Both variants still link the **MSVC STL**, so the `_ITERATOR_DEBUG_LEVEL` rule above applies here too.
 
-Using the built-in clang-cl in Visual Studio is not recommended, as it has poor support even within Visual Studio itself.
+Using the built-in clang-cl in Visual Studio is not recommended, as it has poor support even within Visual Studio itself, so I've removed `clang-cl` profile.
 Furthermore, the built-in version always lags behind the latest release.
 
 Differences between Clang flavors on Windows are described [here](https://blog.conan.io/2022/10/13/Different-flavors-Clang-compiler-Windows.html).
