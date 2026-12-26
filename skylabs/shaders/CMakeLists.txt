@@ -79,6 +79,9 @@ function(skylabs_add_slang_shader target)
     endforeach()
 endfunction()
 
+source_group("Generated" REGULAR_EXPRESSION "\\.spv$")
+source_group("Shaders" REGULAR_EXPRESSION "\\.slang$")
+
 skylabs_add_slang_shader(shaders SOURCE shader.slang STAGES vertex fragment)
 skylabs_add_slang_shader(shaders SOURCE shaderSwapchain.slang STAGES vertex fragment)
 skylabs_add_slang_shader(shaders SOURCE triangle.slang STAGES vertex fragment)
