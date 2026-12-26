@@ -1,5 +1,19 @@
 #include "skylabs/engine/filesystem.hpp"
 
+#include <algorithm>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "skylabs/engine/logging.hpp"
+
 namespace {
 template <typename T>
 std::vector<T> LoadAsGenericVector(const sk::filesystem::Filesystem& fs, std::string_view uri) {
@@ -9,39 +23,75 @@ std::vector<T> LoadAsGenericVector(const sk::filesystem::Filesystem& fs, std::st
     const std::size_t totalBytes = stream->Size();
     if (totalBytes == 0) return { };
 
+    if constexpr (sizeof(T) > 1) {
+        if (totalBytes % sizeof(T) != 0) {
+            sk::log::Error("File '{}' size ({}) is not a multiple of {}", uri, totalBytes, sizeof(T));
+            return { };
+        }
+    }
+
     std::vector<T> result(totalBytes / sizeof(T));
-    stream->Read(result.data(), totalBytes);
+    if (stream->Read(result.data(), totalBytes) != totalBytes) {
+        sk::log::Error("Failed to read entire file '{}'", uri);
+        return { };
+    }
+
     return result;
+}
+
+template <typename Fn>
+auto TryResolve(const std::unordered_map<std::string, std::vector<std::string>>& mountPoints,
+                std::string_view uri, Fn&& fn) {
+    const std::size_t protocolEnd = uri.find("://");
+    if (protocolEnd == std::string_view::npos) {
+        return fn(std::string(uri));
+    }
+
+    const std::string scheme(uri.substr(0, protocolEnd));
+    std::string_view relativePath = uri.substr(protocolEnd + 3);
+    while (relativePath.starts_with('/')) {
+        relativePath.remove_prefix(1);
+    }
+
+    if (const auto it = mountPoints.find(scheme); it != mountPoints.end()) {
+        std::string fullPath;
+        for (const std::string& root : it->second) {
+            fullPath.clear();
+            fullPath.reserve(root.size() + relativePath.size());
+            fullPath.append(root);
+            fullPath.append(relativePath);
+
+            if (auto result = fn(fullPath)) {
+                return result;
+            }
+        }
+    }
+
+    return decltype(fn(std::declval<const std::string&>())) { };
 }
 }
 
 namespace sk::filesystem {
 Filesystem::Filesystem(std::unique_ptr<IFilesystemBackend> backend) : m_backend(std::move(backend)) { }
 
-void Filesystem::Mount(const std::string_view scheme, std::string_view physicalPath) {
-    m_mountPoints[std::string(scheme)].emplace_back(physicalPath);
-}
+void Filesystem::Mount(const std::string_view scheme, const std::string_view physicalPath) {
+    assert(!scheme.empty() && "Mount scheme must not be empty");
+    assert(physicalPath.find("://") == std::string_view::npos &&
+           "Mount physicalPath must not contain '://'");
 
-std::string Filesystem::ResolvePath(std::string_view uri) const {
-    const std::size_t protocolEnd = uri.find("://");
-    if (protocolEnd == std::string_view::npos) {
-        return std::string(uri);
-    }
+    std::string normalizedPath { physicalPath };
+    if (!normalizedPath.empty()) {
+        std::ranges::replace(normalizedPath, '\\', '/');
+        while (normalizedPath.size() > 1 && normalizedPath.ends_with('/')) {
+            normalizedPath.pop_back();
+        }
 
-    const std::string scheme(uri.substr(0, protocolEnd));
-    const std::string_view relativePath = uri.substr(protocolEnd + 3);
-
-    if (const auto it = m_mountPoints.find(scheme); it != m_mountPoints.end()) {
-        for (const std::string& root : it->second) {
-            std::string fullPath =
-                root.empty() ? std::string(relativePath) : root + "/" + std::string(relativePath);
-            if (m_backend->Exists(fullPath)) {
-                return fullPath;
-            }
+        if (!normalizedPath.ends_with('/')) {
+            normalizedPath.push_back('/');
         }
     }
 
-    return { };
+    m_mountPoints[std::string(scheme)].push_back(std::move(normalizedPath));
 }
 
 std::string Filesystem::LoadAsString(const std::string_view uri) const {
@@ -53,12 +103,17 @@ std::string Filesystem::LoadAsString(const std::string_view uri) const {
 
     std::string result;
     result.resize(size);
-    stream->Read(result.data(), size);
+    if (stream->Read(result.data(), size) != size) {
+        log::Error("Failed to read entire file '{}'", uri);
+        return { };
+    }
+
     return result;
 }
 
 std::unique_ptr<IFileStream> Filesystem::LoadAsIO(const std::string_view uri) const {
-    return m_backend->OpenRead(ResolvePath(uri));
+    return TryResolve(m_mountPoints, uri,
+                      [&](const std::string& path) { return m_backend->OpenRead(path); });
 }
 
 std::vector<std::byte> Filesystem::LoadAsVectorByte(const std::string_view uri) const {
@@ -73,7 +128,9 @@ std::vector<std::uint32_t> Filesystem::LoadAsVector32(const std::string_view uri
     return LoadAsGenericVector<std::uint32_t>(*this, uri);
 }
 
-std::unique_ptr<IImage> Filesystem::LoadImage(std::string_view uri, ImageFormat format) const {
-    return m_backend->OpenImage(ResolvePath(uri), format);
+std::unique_ptr<IImage> Filesystem::LoadImage(const std::string_view uri,
+                                              const ImageFormat format) const {
+    return TryResolve(m_mountPoints, uri,
+                      [&](const std::string& path) { return m_backend->OpenImage(path, format); });
 }
 }

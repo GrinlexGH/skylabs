@@ -6,23 +6,24 @@
 namespace sk::sdl {
 class Image final : public filesystem::IImage {
 public:
-    explicit Image(SDL_IOStream* stream, filesystem::ImageFormat format);
+    explicit Image(SDL_Surface* surface, filesystem::ImageFormat format);
     Image(const Image&) = delete;
     Image(Image&& rhs) noexcept;
     Image& operator=(const Image&) = delete;
     Image& operator=(Image&& rhs) noexcept;
     ~Image() override;
 
-    [[nodiscard]] utils::Extent2D Extent() override {
-        return { static_cast<std::uint32_t>(m_surface->w), static_cast<std::uint32_t>(m_surface->h) };
+    [[nodiscard]] utils::Extent2D Extent() const override {
+        return { .width = static_cast<std::uint32_t>(m_surface->w),
+                 .height = static_cast<std::uint32_t>(m_surface->h) };
     }
 
-    [[nodiscard]] filesystem::ImageFormat Format() override { return m_format; }
-    [[nodiscard]] void* Pixels() override { return m_surface ? m_surface->pixels : nullptr; }
+    [[nodiscard]] filesystem::ImageFormat Format() const override { return m_format; }
+    [[nodiscard]] void* Pixels() const override { return m_surface ? m_surface->pixels : nullptr; }
 
 private:
-    filesystem::ImageFormat m_format;
     SDL_Surface* m_surface = nullptr;
+    filesystem::ImageFormat m_format;
 };
 
 class FileStream final : public filesystem::IFileStream {
@@ -37,8 +38,8 @@ public:
     std::size_t Read(void* ptr, std::size_t size) override;
     std::size_t Write(const void* ptr, std::size_t size) override;
     std::int64_t Seek(std::int64_t offset, filesystem::Whence whence) override;
-    std::int64_t Tell() override;
-    std::size_t Size() override;
+    std::int64_t Tell() const override;
+    std::size_t Size() const override;
     bool Flush() override;
 
     [[nodiscard]] static SDL_IOStream* CreateIOStreamFromResource(IFileStream* stream);

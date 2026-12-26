@@ -1,5 +1,7 @@
 #include "skylabs/engine/sdl/filesystem.hpp"
 
+#include <cassert>
+
 #include <SDL3_image/SDL_image.h>
 
 #include "skylabs/engine/logging.hpp"
@@ -71,25 +73,13 @@ bool SDLCALL StreamCloseBridge(void* /*userdata*/) { return true; }
 }
 
 namespace sk::sdl {
-Image::Image(SDL_IOStream* stream, const filesystem::ImageFormat format) : m_format(format) {
-    SDL_Surface* imageRaw = IMG_Load_IO(stream, true);
-    if (!imageRaw) {
-        log::Error("Failed to load image, idk which");
-        return;
-    }
-
-    m_surface = SDL_ConvertSurface(imageRaw, ToPixelFormat(format));
-    SDL_DestroySurface(imageRaw);
-
-    if (!m_surface) {
-        log::Error("Failed to convert image at loading, idk which, but here's the reason: {}",
-                   SDL_GetError());
-        return;
-    }
+Image::Image(SDL_Surface* surface, const filesystem::ImageFormat format)
+    : m_surface(surface), m_format(format) {
+    assert(surface != nullptr);
 }
 
 Image::Image(Image&& rhs) noexcept
-    : m_format(rhs.m_format), m_surface(std::exchange(rhs.m_surface, nullptr)) { }
+    : m_surface(std::exchange(rhs.m_surface, nullptr)), m_format(rhs.m_format) { }
 
 Image& Image::operator=(Image&& rhs) noexcept {
     if (this != &rhs) {
@@ -143,10 +133,17 @@ std::int64_t FileStream::Seek(const std::int64_t offset, filesystem::Whence when
     return SDL_SeekIO(m_stream, offset, sdlWhence);
 }
 
-std::int64_t FileStream::Tell() { return m_stream ? SDL_TellIO(m_stream) : -1; }
+std::int64_t FileStream::Tell() const { return m_stream ? SDL_TellIO(m_stream) : -1; }
 
-std::size_t FileStream::Size() {
-    return m_stream ? static_cast<std::size_t>(SDL_GetIOSize(m_stream)) : 0;
+std::size_t FileStream::Size() const {
+    if (!m_stream) return 0;
+
+    const Sint64 size = SDL_GetIOSize(m_stream);
+    if (size < 0) {
+        log::Error("Failed to get SDL IO size: {}", SDL_GetError());
+    }
+
+    return static_cast<std::size_t>(size);
 }
 
 bool FileStream::Flush() { return m_stream ? SDL_FlushIO(m_stream) : false; }
@@ -188,6 +185,21 @@ std::unique_ptr<filesystem::IImage> FilesystemBackend::OpenImage(
     const std::string& path, const filesystem::ImageFormat format) const {
     auto* handle = SDL_IOFromFile(path.c_str(), "rb");
     if (!handle) return nullptr;
-    return std::make_unique<Image>(handle, format);
+
+    SDL_Surface* imageRaw = IMG_Load_IO(handle, true);
+    if (!imageRaw) {
+        log::Error("Failed to load image '{}'", path);
+        return nullptr;
+    }
+
+    SDL_Surface* surface = SDL_ConvertSurface(imageRaw, ToPixelFormat(format));
+    SDL_DestroySurface(imageRaw);
+
+    if (!surface) {
+        log::Error("Failed to convert image '{}' at loading: {}", path, SDL_GetError());
+        return nullptr;
+    }
+
+    return std::make_unique<Image>(surface, format);
 }
 }

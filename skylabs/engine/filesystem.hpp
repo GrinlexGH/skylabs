@@ -1,4 +1,6 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -24,9 +26,9 @@ enum class ImageFormat : std::uint8_t {
 class IImage {
 public:
     virtual ~IImage() = default;
-    [[nodiscard]] virtual utils::Extent2D Extent() = 0;
-    [[nodiscard]] virtual ImageFormat Format() = 0;
-    [[nodiscard]] virtual void* Pixels() = 0;
+    [[nodiscard]] virtual utils::Extent2D Extent() const = 0;
+    [[nodiscard]] virtual ImageFormat Format() const = 0;
+    [[nodiscard]] virtual void* Pixels() const = 0;
 };
 
 enum class Whence : std::uint8_t {
@@ -41,8 +43,8 @@ public:
     virtual std::size_t Read(void* ptr, std::size_t size) = 0;
     virtual std::size_t Write(const void* ptr, std::size_t size) = 0;
     virtual std::int64_t Seek(std::int64_t offset, Whence whence) = 0;
-    virtual std::int64_t Tell() = 0;
-    virtual std::size_t Size() = 0;
+    virtual std::int64_t Tell() const = 0;
+    virtual std::size_t Size() const = 0;
     virtual bool Flush() = 0;
 };
 
@@ -61,7 +63,6 @@ public:
     explicit Filesystem(std::unique_ptr<IFilesystemBackend> backend);
 
     void Mount(std::string_view scheme, std::string_view physicalPath);
-    [[nodiscard]] std::string ResolvePath(std::string_view uri) const;
 
     [[nodiscard]] std::string LoadAsString(std::string_view uri) const;
     [[nodiscard]] std::unique_ptr<IFileStream> LoadAsIO(std::string_view uri) const;
