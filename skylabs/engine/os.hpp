@@ -2,7 +2,8 @@
 #include <array>
 #include <chrono>
 #include <ctime>
-#include <filesystem>
+#include <string>
+#include <string_view>
 
 #ifdef PLATFORM_WINDOWS
 #include <cstdint>
@@ -15,18 +16,15 @@ struct LocalTime {
 };
 
 [[nodiscard]] LocalTime GetLocalTime(
-    const std::chrono::system_clock::time_point tp = std::chrono::system_clock::now()) noexcept;
+    std::chrono::system_clock::time_point tp = std::chrono::system_clock::now()) noexcept;
 
 [[nodiscard]] std::string GetAppRoot();
+
+[[nodiscard]] std::string GetCurrentWorkingDirectory();
+
+[[nodiscard]] std::string JoinPath(std::string_view a, std::string_view b);
 
 #ifdef PLATFORM_WINDOWS
 [[nodiscard]] std::string GetWindowsError(std::uint32_t errorCode);
 #endif
-
-template <typename... Args>
-[[nodiscard]] std::string JoinPath(Args&&... args) {
-    std::filesystem::path result;
-    ((result /= std::forward<Args>(args)), ...);
-    return result.string();
-}
 }
