@@ -1,7 +1,7 @@
 #pragma once
 #include <cstddef>
 
-#include <SDL3/SDL.h>
+#include <SDL3/SDL_init.h>
 
 namespace sk::sdl {
 class Context {

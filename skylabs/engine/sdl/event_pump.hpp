@@ -1,5 +1,7 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include <optional>
+
+#include <SDL3/SDL_events.h>
 
 #include "skylabs/engine/event_pump.hpp"
 

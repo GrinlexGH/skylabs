@@ -1,4 +1,7 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <variant>
 
 #include <vk_mem_alloc_raii.hpp>

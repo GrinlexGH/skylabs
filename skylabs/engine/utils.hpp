@@ -1,7 +1,9 @@
 #pragma once
 #include <chrono>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <ranges>
 #include <variant>
 

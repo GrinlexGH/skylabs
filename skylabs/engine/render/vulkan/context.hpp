@@ -1,4 +1,8 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
 #include <vk_mem_alloc_raii.hpp>
 
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"

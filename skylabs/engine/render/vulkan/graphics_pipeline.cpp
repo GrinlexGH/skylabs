@@ -1,8 +1,12 @@
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 
 #include <array>
+#include <cstdint>
 #include <ranges>
+#include <span>
+#include <vector>
 
+#include "skylabs/engine/render/vertex.hpp"
 #include "skylabs/engine/utils.hpp"
 
 namespace {

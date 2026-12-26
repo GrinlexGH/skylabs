@@ -1,6 +1,9 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include <cstddef>
 
+#include <SDL3/SDL_video.h>
+
+#include "skylabs/engine/utils.hpp"
 #include "skylabs/engine/window.hpp"
 
 namespace sk::sdl {

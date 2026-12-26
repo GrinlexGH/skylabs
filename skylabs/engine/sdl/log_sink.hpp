@@ -1,4 +1,6 @@
 #pragma once
+#include <string>
+
 #include "skylabs/engine/logging.hpp"
 
 namespace sk::sdl {

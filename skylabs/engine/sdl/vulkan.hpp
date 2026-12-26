@@ -1,5 +1,7 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include <span>
+
+#include <SDL3/SDL_video.h>
 #include <vulkan/vulkan.hpp>
 
 namespace sk::sdl::vulkan {

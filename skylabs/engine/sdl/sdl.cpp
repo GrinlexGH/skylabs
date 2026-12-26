@@ -1,5 +1,14 @@
 #include "skylabs/engine/sdl/sdl.hpp"
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_video.h>
+
+#include "skylabs/engine/utils.hpp"
+
 namespace sk::sdl {
 std::span<const bool> GetKeyboardState() {
     int keyboardStateSize = 0;

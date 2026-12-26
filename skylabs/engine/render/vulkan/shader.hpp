@@ -1,4 +1,8 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 #include <vulkan/vulkan_raii.hpp>
 
 namespace sk::render::vulkan {

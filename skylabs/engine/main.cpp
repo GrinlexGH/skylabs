@@ -1,3 +1,5 @@
+#include <exception>
+
 #include <fmt/base.h>
 
 #ifdef TRACY_ENABLE

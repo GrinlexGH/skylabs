@@ -1,5 +1,12 @@
 #include "skylabs/engine/sdl/event_pump.hpp"
 
+#include <optional>
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keycode.h>
+
+#include "skylabs/engine/event_pump.hpp"
+
 namespace {
 constexpr sk::input::Keys GetKey(SDL_Keycode code) noexcept {
     switch (code) {

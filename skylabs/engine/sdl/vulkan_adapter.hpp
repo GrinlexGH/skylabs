@@ -1,5 +1,8 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include <cstddef>
+#include <span>
+
+#include <SDL3/SDL_video.h>
 
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"
 

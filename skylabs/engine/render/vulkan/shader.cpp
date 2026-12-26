@@ -1,5 +1,8 @@
 #include "skylabs/engine/render/vulkan/shader.hpp"
 
+#include <cstdint>
+#include <vector>
+
 namespace sk::render::vulkan {
 Shader::Shader(const vk::raii::Device& device, const vk::ShaderStageFlagBits stage,
                const std::vector<std::uint32_t>& bytecode)

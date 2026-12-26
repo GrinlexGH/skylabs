@@ -1,5 +1,8 @@
 #include "skylabs/engine/render/vulkan/image.hpp"
 
+#include <cstdint>
+#include <variant>
+
 namespace {
 vk::ImageAspectFlags DetermineAspect(const vk::Format format) noexcept {
     switch (format) {

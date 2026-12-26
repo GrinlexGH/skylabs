@@ -1,4 +1,10 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
 #include "skylabs/engine/render/vulkan/context.hpp"
 #include "skylabs/engine/render/vulkan/image.hpp"
 #include "skylabs/engine/window.hpp"

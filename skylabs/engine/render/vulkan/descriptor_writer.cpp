@@ -1,5 +1,8 @@
 #include "skylabs/engine/render/vulkan/descriptor_writer.hpp"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace sk::render::vulkan {
 DescriptorWriter::DescriptorWriter(const vk::raii::Device& device) : m_device(&device) { }
 

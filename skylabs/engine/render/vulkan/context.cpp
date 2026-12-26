@@ -1,12 +1,19 @@
 #include "skylabs/engine/render/vulkan/context.hpp"
 
+#include <cstdint>
 #include <flat_map>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include <VkBootstrap.h>
 #include <fmt/ranges.h>
 
 #include "sk_project_info.hpp"
 #include "skylabs/engine/logging.hpp"
+#include "skylabs/engine/window.hpp"
 
 // Contract:
 //  1. You choose target required Vulkan API version and write WHOLE code only for it

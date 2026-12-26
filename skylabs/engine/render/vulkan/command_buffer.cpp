@@ -1,5 +1,10 @@
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 
+#include <cstdint>
+#include <utility>
+#include <variant>
+#include <vector>
+
 namespace {
 struct UsageState {
     vk::PipelineStageFlags2 stage;

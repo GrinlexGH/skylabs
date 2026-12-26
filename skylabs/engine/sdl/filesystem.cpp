@@ -1,9 +1,21 @@
 #include "skylabs/engine/sdl/filesystem.hpp"
 
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
 
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_pixels.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_surface.h>
 #include <SDL3_image/SDL_image.h>
 
+#include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/logging.hpp"
 
 namespace {

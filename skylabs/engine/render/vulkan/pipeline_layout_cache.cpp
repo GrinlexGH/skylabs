@@ -1,5 +1,10 @@
 #include "skylabs/engine/render/vulkan/pipeline_layout_cache.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
 #include "skylabs/engine/utils.hpp"
 
 namespace sk::render::vulkan {

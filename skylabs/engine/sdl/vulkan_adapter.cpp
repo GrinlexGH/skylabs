@@ -1,5 +1,7 @@
 #include "skylabs/engine/sdl/vulkan_adapter.hpp"
 
+#include <span>
+
 #include <SDL3/SDL_vulkan.h>
 
 #include "skylabs/engine/sdl/vulkan.hpp"

@@ -1,7 +1,17 @@
 #include "skylabs/engine/render/vulkan/swapchain.hpp"
 
+#include <cassert>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 #include <VkBootstrap.h>
+#include <fmt/format.h>
 #include <fmt/ranges.h>
+
+#include "skylabs/engine/window.hpp"
 
 namespace {
 vk::SurfaceCapabilitiesKHR SurfaceCapabilities(const vk::raii::PhysicalDevice& physicalDevice,

@@ -1,5 +1,11 @@
 #include "skylabs/engine/render/vulkan/descriptor_layout_cache.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "skylabs/engine/utils.hpp"
 
 namespace sk::render::vulkan {

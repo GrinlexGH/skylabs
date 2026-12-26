@@ -1,6 +1,11 @@
 #include "skylabs/engine/sdl/log_sink.hpp"
 
+#include <string>
+#include <string_view>
+
 #include <SDL3/SDL_log.h>
+
+#include "skylabs/engine/logging.hpp"
 
 namespace sk::sdl {
 void LogSink::Write(const log::Category category, const log::Level level, const std::string& message) {

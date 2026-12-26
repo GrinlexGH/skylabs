@@ -1,7 +1,14 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_surface.h>
 
 #include "skylabs/engine/filesystem.hpp"
+#include "skylabs/engine/utils.hpp"
 
 namespace sk::sdl {
 class Image final : public filesystem::IImage {
