@@ -23,9 +23,7 @@ if(WIN32)
 
     target_link_libraries(launcher PRIVATE comctl32)
 
-    if(CMAKE_GENERATOR MATCHES "Visual Studio .*")
-        set_property(DIRECTORY ${PROJECT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT launcher)
-    endif()
+    set_property(DIRECTORY ${PROJECT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT launcher)
 endif()
 
 install(TARGETS launcher
