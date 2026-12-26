@@ -178,8 +178,6 @@ add_subdirectory(skylabs)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION .)
 
 if(NOT CMAKE_CROSSCOMPILING)
-    include(InstallRequiredSystemLibraries)
-
     set(runtime_lookup_directories "")
     if(WIN32)
         cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH cxx_compiler_bin_dir)
@@ -203,6 +201,8 @@ if(NOT CMAKE_CROSSCOMPILING)
             "^/lib.*" "^/usr/lib.*"
             "^[A-Za-z]:[\\\\/][Ww][Ii][Nn][Dd][Oo][Ww][Ss][\\\\/].*"
         POST_INCLUDE_REGEXES
+            "[Vv][Cc][Rr][Uu][Nn][Tt][Ii][Mm][Ee].*" "[Mm][Ss][Vv][Cc][Pp].*"
+            "[Cc][Oo][Nn][Cc][Rr][Tt].*" "[Uu][Cc][Rr][Tt][Bb][Aa][Ss][Ee].*"
             "[\\\\/]libc\\+\\+\\.so\\..*" "[\\\\/]libc\\+\\+abi\\.so\\..*"
         RUNTIME DESTINATION bin
         LIBRARY DESTINATION lib
