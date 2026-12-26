@@ -7,7 +7,7 @@
 #include "sk_engine_export.h"
 #include "skylabs/engine/engine.hpp"
 
-SK_ENGINE_PUBLIC_INTERFACE int SkMain(int /*argc*/, char* /*argv*/[]) {
+extern "C" SK_ENGINE_EXPORT int SkMain(int /*argc*/, char* /*argv*/[]) {
 #ifdef TRACY_ENABLE
     tracy::StartupProfiler();
 #endif
