@@ -1,7 +1,9 @@
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
+#include <fmt/base.h>
 #include <fmt/format.h>
 
 namespace sk::log {

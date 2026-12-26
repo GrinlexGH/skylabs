@@ -1,3 +1,13 @@
+#include <chrono>
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+#include <fmt/format.h>
+
 #ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #endif

@@ -225,7 +225,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
     free(libPath);
     libPath = NULL;
 
-    const main_t mainFunc = (main_t)GetProcAddress(libHandle, "SkMain");
+    const main_t mainFunc = (main_t)(uintptr_t)GetProcAddress(libHandle, "SkMain");
     if (!mainFunc) {
         SkPresentSystemError(L"Failed to get \"SkMain\" function address!");
         goto cleanup;
