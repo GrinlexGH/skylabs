@@ -177,7 +177,6 @@ vkb::PhysicalDevice ChoosePhysicalDevice(const vkb::Instance& instance, const vk
     features12.descriptorBindingUpdateUnusedWhilePending = vk::True;
     features12.descriptorBindingSampledImageUpdateAfterBind = vk::True;
     features12.descriptorBindingStorageImageUpdateAfterBind = vk::True;
-    features12.descriptorBindingUpdateUnusedWhilePending = vk::True;
     features12.shaderSampledImageArrayNonUniformIndexing = vk::True;
     features12.shaderStorageImageArrayNonUniformIndexing = vk::True;
     features12.scalarBlockLayout = vk::True;

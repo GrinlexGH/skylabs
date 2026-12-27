@@ -8,7 +8,6 @@
 #include <cstring>
 #include <limits>
 #include <memory>
-#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -25,12 +24,20 @@
 
 #include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/logging.hpp"
-#include "skylabs/engine/render/vulkan/descriptor_writer.hpp"
+#include "skylabs/engine/render/vulkan/bindless.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
-#include "skylabs/engine/utils.hpp"
+#include "skylabs/engine/render/vulkan/image.hpp"
 #include "skylabs/engine/window.hpp"
 
+#include "vulkan/vulkan.hpp"
+
 namespace {
+struct TexturePush {
+    vk::DeviceAddress viewProjAddr = 0;
+    std::uint32_t textureIndex = 0;
+    std::uint32_t samplerIndex = 0;
+};
+
 struct ViewProjection {
     glm::aligned_mat4 view { 1 };
     glm::aligned_mat4 projection { 1 };
@@ -77,10 +84,9 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
                                           static_cast<std::uint32_t>(m_inFlightContext.FrameCount())) };
 
     // Base pipeline
-    m_viewProjection = InFlight<Buffer> {
-        m_inFlightContext,      m_context.GetDevice(),        m_context.Allocator(),
-        sizeof(ViewProjection), MemoryLocation::eHostVisible, vk::BufferUsageFlagBits2::eUniformBuffer
-    };
+    m_viewProjection =
+        InFlight<Buffer> { m_inFlightContext, m_context.GetDevice(), m_context.Allocator(),
+                           sizeof(ViewProjection), MemoryLocation::eHostVisible };
 
     m_texture = LoadTexture("assets://texture.jpg", "Watermelons");
 
@@ -89,46 +95,7 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     const Shader frag(*m_context.GetDevice(), vk::ShaderStageFlagBits::eFragment,
                       filesystem.LoadAsVector32("res://shaders/triangle.frag.spv"));
 
-    m_pipelineLayoutCache = PipelineLayoutCache { *m_context.GetDevice() };
-    m_descriptorLayoutCache = DescriptorLayoutCache { *m_context.GetDevice() };
-
-    const vk::raii::DescriptorSetLayout& descriptorSetLayout = m_descriptorLayoutCache.GetLayout({
-        { 0, vk::DescriptorType::eUniformBuffer, 1, vk::ShaderStageFlagBits::eVertex },
-        { 1, vk::DescriptorType::eCombinedImageSampler, 1, vk::ShaderStageFlagBits::eFragment },
-    });
-
-    const vk::raii::PipelineLayout& pipelineLayout = m_pipelineLayoutCache.GetLayout(
-        { .descriptorSetLayouts = { descriptorSetLayout }, .pushConstants = { } });
-
-    std::array colorFormats { m_swapchain.SurfaceFormat().format };
-    m_pipeline = GraphicsPipeline { m_context.GetDevice(),
-                                    { .layout = pipelineLayout,
-                                      .shaders = { &vert, &frag },
-                                      .vertexBindings = { },
-                                      .renderingInfo = { { }, colorFormats } } };
-
-    // Схуяли я вообще должен заранее знать что и сколько я хочу выделить?!!
-    vk::DescriptorPoolCreateInfo descriptorPoolCreateInfo;
-    std::array descriptorPoolSizes {
-        vk::DescriptorPoolSize { vk::DescriptorType::eUniformBuffer, kFramesInFlightCount },
-        vk::DescriptorPoolSize { vk::DescriptorType::eCombinedImageSampler, kFramesInFlightCount }
-    };
-    descriptorPoolCreateInfo.setPoolSizes(descriptorPoolSizes);
-    descriptorPoolCreateInfo.maxSets = kFramesInFlightCount;
-    m_descriptorPool = vk::raii::DescriptorPool { *m_context.GetDevice(), descriptorPoolCreateInfo };
-
-    // Allocate pack of descriptors
-    std::vector descriptorSetLayouts { m_inFlightContext.FrameCount(), *descriptorSetLayout };
-
-    vk::DescriptorSetAllocateInfo descriptorSetAllocationInfo { };
-    descriptorSetAllocationInfo.descriptorPool = m_descriptorPool;
-    descriptorSetAllocationInfo.setSetLayouts(descriptorSetLayouts);
-
-    std::vector<vk::DescriptorSet> descriptorSets =
-        m_context.GetDevice()->allocateDescriptorSets(descriptorSetAllocationInfo) |
-        std::views::transform([](vk::raii::DescriptorSet& set) { return set.release(); }) |
-        std::ranges::to<std::vector<vk::DescriptorSet>>();
-    m_descriptorSet = InFlight { m_inFlightContext, std::move(descriptorSets) };
+    m_bindless = Bindless { m_context };
 
     vk::SamplerCreateInfo samplerCreateInfo { };
     samplerCreateInfo.maxLod = vk::LodClampNone;
@@ -147,16 +114,23 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     textureViewCreateInfo.subresourceRange = m_texture.FullRange();
     m_textureView = vk::raii::ImageView { *m_context.GetDevice(), textureViewCreateInfo };
 
-    DescriptorWriter descriptorWriter { *m_context.GetDevice() };
-    for (const auto i : utils::Range(m_inFlightContext.FrameCount())) {
-        descriptorWriter.Clear();
-        descriptorWriter
-            .WriteBuffer(0, *m_viewProjection[i], m_viewProjection[i].Size(), 0,
-                         vk::DescriptorType::eUniformBuffer)
-            .WriteImage(1, m_textureView, m_sampler, vk::ImageLayout::eShaderReadOnlyOptimal,
-                        vk::DescriptorType::eCombinedImageSampler)
-            .UpdateSet(m_descriptorSet[i]);
-    }
+    m_textureHandle = m_bindless.RegisterTexture(m_textureView);
+    m_samplerHandle = m_bindless.RegisterSampler(m_sampler);
+
+    vk::PushConstantRange pushConstant { vk::ShaderStageFlagBits::eAllGraphics, 0, sizeof(TexturePush) };
+
+    vk::PipelineLayoutCreateInfo createInfo { };
+    createInfo.setSetLayouts({ *m_bindless.Layout() });
+    createInfo.setPushConstantRanges({ pushConstant });
+
+    m_pipelineLayout = { *m_context.GetDevice(), createInfo };
+
+    std::array colorFormats { m_swapchain.SurfaceFormat().format };
+    m_pipeline = GraphicsPipeline { m_context.GetDevice(),
+                                    { .layout = m_pipelineLayout,
+                                      .shaders = { &vert, &frag },
+                                      .vertexBindings = { },
+                                      .renderingInfo = { { }, colorFormats } } };
 }
 
 Renderer::~Renderer() {
@@ -265,8 +239,15 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
     cmd->setViewport(0, { { 0.0f, 0.0f, static_cast<float>(swapchainImage.Extent().width),
                             static_cast<float>(swapchainImage.Extent().height), 0.0f, 1.0f } });
     cmd->setScissor(0, { { { 0, 0 }, swapchainImage.Extent2D() } });
-    cmd->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_pipeline.Layout(), 0,
-                            m_descriptorSet.Get(), { });
+    cmd->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_pipeline.Layout(), 0, m_bindless.Set(),
+                            { });
+    TexturePush pushConstants {
+        .viewProjAddr = m_viewProjection.Get().DeviceAddress(),
+        .textureIndex = m_textureHandle,
+        .samplerIndex = m_samplerHandle,
+    };
+    cmd->pushConstants<TexturePush>(m_pipeline.Layout(), vk::ShaderStageFlagBits::eAllGraphics, 0,
+                                    pushConstants);
     cmd->draw(3, 1, 0, 0);
 
     cmd->endRendering();

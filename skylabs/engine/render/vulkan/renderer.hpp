@@ -7,14 +7,13 @@
 
 #include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/render/renderer.hpp"
+#include "skylabs/engine/render/vulkan/bindless.hpp"
 #include "skylabs/engine/render/vulkan/buffer.hpp"
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 #include "skylabs/engine/render/vulkan/context.hpp"
-#include "skylabs/engine/render/vulkan/descriptor_layout_cache.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 #include "skylabs/engine/render/vulkan/in_flight.hpp"
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"
-#include "skylabs/engine/render/vulkan/pipeline_layout_cache.hpp"
 #include "skylabs/engine/render/vulkan/swapchain.hpp"
 #include "skylabs/engine/window.hpp"
 
@@ -63,15 +62,16 @@ private:
 
     InFlight<CommandBuffer> m_commandBuffers { nullptr };
 
-    PipelineLayoutCache m_pipelineLayoutCache { nullptr };
-    DescriptorLayoutCache m_descriptorLayoutCache { nullptr };
-    vk::raii::DescriptorPool m_descriptorPool { nullptr };
-    InFlight<vk::DescriptorSet> m_descriptorSet { nullptr };
+    Bindless m_bindless { nullptr };
+    TextureHandle m_textureHandle = 0;
+    SamplerHandle m_samplerHandle = 0;
+
     vk::raii::Sampler m_sampler { nullptr };
     vk::raii::ImageView m_textureView { nullptr };
 
     InFlight<Buffer> m_viewProjection { nullptr };
     GraphicsPipeline m_pipeline { nullptr };
+    vk::raii::PipelineLayout m_pipelineLayout {  nullptr };
     Buffer m_stagingBuffer { nullptr };
     Image m_texture { nullptr };
 };

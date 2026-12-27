@@ -32,9 +32,6 @@ target_sources(engine
         render/vulkan/graphics_pipeline.cpp
         render/vulkan/shader.cpp
         render/vulkan/command_buffer.cpp
-        render/vulkan/pipeline_layout_cache.cpp
-        render/vulkan/descriptor_layout_cache.cpp
-        render/vulkan/descriptor_writer.cpp
         render/vulkan/bindless.cpp
     FILE_SET HEADERS
     BASE_DIRS ${SKYLABS_ROOT_DIR}
@@ -67,9 +64,6 @@ target_sources(engine
         render/vulkan/graphics_pipeline.hpp
         render/vulkan/shader.hpp
         render/vulkan/command_buffer.hpp
-        render/vulkan/pipeline_layout_cache.hpp
-        render/vulkan/descriptor_layout_cache.hpp
-        render/vulkan/descriptor_writer.hpp
         render/vulkan/bindless.hpp
     FILE_SET generated TYPE HEADERS
     BASE_DIRS ${CMAKE_CURRENT_BINARY_DIR}
