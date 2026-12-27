@@ -1,3 +1,13 @@
+// Workaround for Mali driver crash (Samsung A54 / Mali-G68, libGLES_mali.so):
+// Putting T* directly in PushConstants makes slangc/glslang emit OpTypeForwardPointer
+// before the push constant struct, which crashes Mali's SPIR-V parser (SIGSEGV in
+// spir2lir::SPIR_MBS2Helper::apply_decorations) during vkCreateGraphicsPipelines.
+// Passing the BDA as uint2 and casting inside the entry point avoids it.
+struct DevicePtr<T> {
+    uint2 raw;
+    T* get() { return reinterpret<T*>(raw); }
+};
+
 struct VSOutput {
     float4 pos : SV_Position;
     float2 uv;
@@ -24,7 +34,7 @@ struct ViewProjection {
 };
 
 struct PushConstants {
-    ViewProjection* vp;
+    DevicePtr<ViewProjection> vp;
     uint textureIndex;
     uint samplerIndex;
 };
@@ -33,8 +43,9 @@ struct PushConstants {
 
 [shader("vertex")]
 VSOutput vertexMain(uint index : SV_VulkanVertexID) {
+    let vp = pc.vp.get();
     VSOutput output;
-    output.pos = mul(pc.vp->projection, mul(pc.vp->view, float4(kPositions[index], 0.0, 1.0)));
+    output.pos = mul(vp->projection, mul(vp->view, float4(kPositions[index], 0.0, 1.0)));
     output.uv = (kUVs[index] - float2(0.5, 0.5)) * 4 + float2(0.5, 0.5);
     return output;
 }
