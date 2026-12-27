@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -12,7 +13,6 @@
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 #include "skylabs/engine/render/vulkan/context.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
-#include "skylabs/engine/render/vulkan/in_flight.hpp"
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"
 #include "skylabs/engine/render/vulkan/swapchain.hpp"
 #include "skylabs/engine/window.hpp"
@@ -35,7 +35,7 @@ public:
     void OnDeviceReset() override;
 
 private:
-    static constexpr auto kFramesInFlightCount = 2;
+    static constexpr auto kFramesInFlight = 2;
     static constexpr auto kGeometryPoolSize = static_cast<vk::DeviceSize>(128 * 1024 * 1024);
 
     void RecreateSwapchain();
@@ -47,32 +47,38 @@ private:
 
     Context m_context;
     Swapchain m_swapchain { nullptr };
-    InFlightContext m_inFlightContext { nullptr };
-    CommandBufferAllocator m_commandBufferAllocator { nullptr };
 
     // Frame integrity
     bool m_frameActive = false;
     bool m_surfaceLost = false;
 
     // Frame synchronization
-    InFlight<bool> m_firstUse { nullptr };
-    InFlight<vk::raii::Fence> m_fence { nullptr };
-    InFlight<vk::raii::Semaphore> m_imageAvailableSemaphore { nullptr };
+    struct FrameData {
+        vk::raii::CommandPool cmdPool { nullptr };
+        CommandBuffer cmd { nullptr };
+        vk::raii::Fence fence { nullptr };
+        vk::raii::Semaphore imageAvailable { nullptr };
+        Buffer viewProjection { nullptr };
+    };
+
+    std::array<FrameData, kFramesInFlight> m_frames;
+    std::uint32_t m_frameIndex = 0;
     std::uint32_t m_currentImageIndex = std::numeric_limits<std::uint32_t>::max();
 
-    InFlight<CommandBuffer> m_commandBuffers { nullptr };
+    // Resource loading
+    vk::raii::CommandPool m_loadingCmdPool { nullptr };
+    CommandBuffer m_loadingCmd { nullptr };
+    Buffer m_stagingBuffer { nullptr };
+
+    Image m_texture { nullptr };
+    vk::raii::Sampler m_sampler { nullptr };
+    vk::raii::ImageView m_textureView { nullptr };
 
     Bindless m_bindless { nullptr };
     TextureHandle m_textureHandle = 0;
     SamplerHandle m_samplerHandle = 0;
 
-    vk::raii::Sampler m_sampler { nullptr };
-    vk::raii::ImageView m_textureView { nullptr };
-
-    InFlight<Buffer> m_viewProjection { nullptr };
     GraphicsPipeline m_pipeline { nullptr };
-    vk::raii::PipelineLayout m_pipelineLayout {  nullptr };
-    Buffer m_stagingBuffer { nullptr };
-    Image m_texture { nullptr };
+    vk::raii::PipelineLayout m_pipelineLayout { nullptr };
 };
 }

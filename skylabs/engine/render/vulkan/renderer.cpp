@@ -21,12 +21,14 @@
 #include <glm/gtx/type_aligned.hpp>
 #include <glm/trigonometric.hpp>
 #include <tracy/Tracy.hpp>
+#include <vulkan/vulkan_raii.hpp>
 
 #include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/logging.hpp"
 #include "skylabs/engine/render/vulkan/bindless.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 #include "skylabs/engine/render/vulkan/image.hpp"
+#include "skylabs/engine/utils.hpp"
 #include "skylabs/engine/window.hpp"
 
 #include "vulkan/vulkan.hpp"
@@ -65,29 +67,49 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
                               m_context.Surface(),         3,
                               vk::PresentModeKHR::eMailbox };
 
-    m_inFlightContext = InFlightContext { kFramesInFlightCount };
+    vk::CommandPoolCreateInfo loadingCmdPoolCreateInfo { };
+    loadingCmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
 
-    m_commandBufferAllocator =
-        CommandBufferAllocator { *m_context.GetDevice(), m_context.GetQueues().graphics.FamilyIndex() };
+    m_loadingCmdPool = vk::raii::CommandPool { *m_context.GetDevice(), loadingCmdPoolCreateInfo };
+
+    vk::CommandBufferAllocateInfo loadingCmdAllocateInfo { };
+    loadingCmdAllocateInfo.commandBufferCount = 1;
+    loadingCmdAllocateInfo.commandPool = m_loadingCmdPool;
+
+    m_loadingCmd = CommandBuffer {
+        *m_context.GetDevice(),
+        std::move(m_context.GetDevice()->allocateCommandBuffers(loadingCmdAllocateInfo).back())
+    };
 
     // Frame synchronization
-    m_firstUse = InFlight<bool> { m_inFlightContext, true };
-    m_fence = InFlight<vk::raii::Fence> { m_inFlightContext, *m_context.GetDevice(),
-                                          vk::FenceCreateInfo { vk::FenceCreateFlagBits::eSignaled } };
-    m_imageAvailableSemaphore =
-        InFlight<vk::raii::Semaphore> { m_inFlightContext, *m_context.GetDevice(),
-                                        vk::SemaphoreCreateInfo { } };
+    for (auto i : utils::Range(kFramesInFlight)) {
+        vk::CommandPoolCreateInfo cmdPoolCreateInfo { };
+        cmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
 
-    m_commandBuffers =
-        InFlight { m_inFlightContext, m_commandBufferAllocator.Allocate(
-                                          vk::CommandBufferLevel::ePrimary,
-                                          static_cast<std::uint32_t>(m_inFlightContext.FrameCount())) };
+        m_frames[i].cmdPool = vk::raii::CommandPool { *m_context.GetDevice(), cmdPoolCreateInfo };
+
+        vk::CommandBufferAllocateInfo cmdAllocateInfo { };
+        cmdAllocateInfo.commandBufferCount = 1;
+        cmdAllocateInfo.commandPool = m_frames[i].cmdPool;
+
+        m_frames[i].cmd = CommandBuffer {
+            *m_context.GetDevice(),
+            std::move(m_context.GetDevice()->allocateCommandBuffers(cmdAllocateInfo).back())
+        };
+
+        vk::FenceCreateInfo fenceCreateInfo { };
+        fenceCreateInfo.flags = vk::FenceCreateFlagBits::eSignaled;
+
+        m_frames[i].fence = vk::raii::Fence { *m_context.GetDevice(), fenceCreateInfo };
+
+        vk::SemaphoreCreateInfo semaphoreCreateInfo { };
+        m_frames[i].imageAvailable = vk::raii::Semaphore { *m_context.GetDevice(), semaphoreCreateInfo };
+
+        m_frames[i].viewProjection = Buffer { m_context.GetDevice(), m_context.Allocator(),
+                                              sizeof(ViewProjection), MemoryLocation::eHostVisible };
+    }
 
     // Base pipeline
-    m_viewProjection =
-        InFlight<Buffer> { m_inFlightContext, m_context.GetDevice(), m_context.Allocator(),
-                           sizeof(ViewProjection), MemoryLocation::eHostVisible };
-
     m_texture = LoadTexture("assets://texture.jpg", "Watermelons");
 
     const Shader vert(*m_context.GetDevice(), vk::ShaderStageFlagBits::eVertex,
@@ -144,6 +166,8 @@ Renderer::~Renderer() {
 void Renderer::BeginFrame() {
     if (m_frameActive || m_surfaceLost) return;
 
+    FrameData& frame = m_frames[m_frameIndex];
+
     try {
         // This part should handle suboptimal
         // May throw surface lost error
@@ -155,20 +179,20 @@ void Renderer::BeginFrame() {
         {
             ZoneNamed(waitFrameInFlight, "Wait frame in flight");
             std::ignore = m_context.GetDevice()->waitForFences(
-                { m_fence.Get() }, vk::True, std::numeric_limits<std::uint64_t>::max());
+                { frame.fence }, vk::True, std::numeric_limits<std::uint64_t>::max());
         }
 
         // Acquire next image from the swapchain
         vk::Result result;
         std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
-            std::numeric_limits<std::uint64_t>::max(), *m_imageAvailableSemaphore.Get());
+            std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
 
         if (result == vk::Result::eErrorOutOfDateKHR) {
             m_context.GetDevice()->waitIdle();
             RecreateSwapchain();
 
             std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
-                std::numeric_limits<std::uint64_t>::max(), *m_imageAvailableSemaphore.Get());
+                std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
 
             // If we still can't restore the swapchain, we simply return
             if (result == vk::Result::eErrorOutOfDateKHR) {
@@ -180,8 +204,8 @@ void Renderer::BeginFrame() {
         return;
     }
 
-    const auto& cmd = m_commandBuffers.Get();
-    cmd->reset();
+    const auto& cmd = frame.cmd;
+    frame.cmdPool.reset();
     cmd->begin({ vk::CommandBufferUsageFlagBits::eOneTimeSubmit });
     cmd.PipelineBarrier({ ImageBarrier { .image = m_swapchain.Images()[m_currentImageIndex],
                                          .range = m_swapchain.Images()[m_currentImageIndex].FullRange(),
@@ -214,10 +238,12 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
         .projection = rotation * ReverseZPerspective(width, height, fov),
     };
 
-    std::memcpy(m_viewProjection.Get().HostAddress(), &viewProjection, sizeof(viewProjection));
+    auto& frame = m_frames[m_frameIndex];
+
+    std::memcpy(frame.viewProjection.HostAddress(), &viewProjection, sizeof(viewProjection));
 
     // Render frame
-    const auto& cmd = m_commandBuffers.Get();
+    const auto& cmd = frame.cmd;
     const auto& swapchainImage = m_swapchain.Images()[m_currentImageIndex];
 
     vk::RenderingAttachmentInfo attachInfo { };
@@ -242,7 +268,7 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
     cmd->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_pipeline.Layout(), 0, m_bindless.Set(),
                             { });
     TexturePush pushConstants {
-        .viewProjAddr = m_viewProjection.Get().DeviceAddress(),
+        .viewProjAddr = frame.viewProjection.DeviceAddress(),
         .textureIndex = m_textureHandle,
         .samplerIndex = m_samplerHandle,
     };
@@ -257,7 +283,9 @@ void Renderer::EndFrame() {
     if (!m_frameActive) return;
     m_frameActive = false;
 
-    const auto& cmd = m_commandBuffers.Get();
+    auto& frame = m_frames[m_frameIndex];
+
+    const auto& cmd = frame.cmd;
     cmd.PipelineBarrier({ ImageBarrier { .image = m_swapchain.Images()[m_currentImageIndex],
                                          .range = m_swapchain.Images()[m_currentImageIndex].FullRange(),
                                          .oldUsage = Usage::eColorAttachment,
@@ -265,10 +293,10 @@ void Renderer::EndFrame() {
 
     cmd->end();
 
-    m_context.GetDevice()->resetFences({ m_fence.Get() });
+    m_context.GetDevice()->resetFences({ frame.fence });
 
     vk::SemaphoreSubmitInfo waitInfo { };
-    waitInfo.setSemaphore(*m_imageAvailableSemaphore.Get());
+    waitInfo.setSemaphore(frame.imageAvailable);
     waitInfo.setStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput);
 
     vk::SemaphoreSubmitInfo signalInfo { };
@@ -276,15 +304,15 @@ void Renderer::EndFrame() {
     signalInfo.setStageMask(vk::PipelineStageFlagBits2::eAllCommands);
 
     vk::CommandBufferSubmitInfo cmdInfo { };
-    cmdInfo.setCommandBuffer(**m_commandBuffers.Get());
+    cmdInfo.setCommandBuffer(**cmd);
 
     vk::SubmitInfo2 finalSubmit { };
     finalSubmit.setWaitSemaphoreInfos(waitInfo);
     finalSubmit.setCommandBufferInfos(cmdInfo);
     finalSubmit.setSignalSemaphoreInfos(signalInfo);
-    m_context.GetQueues().graphics->submit2(finalSubmit, m_fence.Get());
+    m_context.GetQueues().graphics->submit2(finalSubmit, frame.fence);
 
-    m_inFlightContext.NextFrame();
+    m_frameIndex = (m_frameIndex + 1) % kFramesInFlight;
 
     try {
         vk::PresentInfoKHR presentInfo { };
@@ -344,13 +372,13 @@ Image Renderer::LoadTexture(const std::string& path, const std::string& debugNam
                             vk::ImageUsageFlagBits::eSampled;
     Image vramTexture { m_context.Allocator(), imageCreateInfo };
 
-    m_commandBuffers.Get().ImmediateSubmit(
-        *m_context.GetQueues().graphics, [&](const CommandBuffer& cmd) {
-            cmd.PipelineBarrier({ ImageBarrier { vramTexture, vramTexture.FullRange(), Usage::eNone,
-                                                 Usage::eTransferWrite } });
-            cmd.Copy(m_stagingBuffer, vramTexture);
-            cmd.GenerateMipmaps(vramTexture);
-        });
+    m_loadingCmd.ImmediateSubmit(*m_context.GetQueues().graphics, [&](const CommandBuffer& cmd) {
+        cmd.PipelineBarrier({ ImageBarrier { vramTexture, vramTexture.FullRange(), Usage::eNone,
+                                             Usage::eTransferWrite } });
+        cmd.Copy(m_stagingBuffer, vramTexture);
+        cmd.GenerateMipmaps(vramTexture);
+    });
+    m_loadingCmdPool.reset();
 
     if (m_context.GetDevice().Caps().debugUtils) {
         m_context.GetDevice()->setDebugUtilsObjectNameEXT(*vramTexture, debugName);

@@ -55,7 +55,6 @@ target_sources(engine
         render/renderer.hpp
         render/vertex.hpp
         render/vulkan/context.hpp
-        render/vulkan/in_flight.hpp
         render/vulkan/os_adapter.hpp
         render/vulkan/renderer.hpp
         render/vulkan/image.hpp
