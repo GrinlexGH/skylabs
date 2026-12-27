@@ -1,14 +1,12 @@
 #include "skylabs/engine/render/vulkan/buffer.hpp"
 
 #include <cassert>
-#include <optional>
 
 #include "skylabs/engine/utils.hpp"
 
 namespace sk::render::vulkan {
 Buffer::Buffer(const Device& device, const vma::raii::Allocator& allocator, const vk::DeviceSize size,
-               const MemoryLocation location, vk::BufferUsageFlags2 usage,
-               const std::optional<vk::DeviceSize>& virtualAllocationSize)
+               const MemoryLocation location, vk::BufferUsageFlags2 usage)
     : m_size(size) {
     vk::BufferUsageFlags2CreateInfo usageFlags2 { };
     vk::BufferCreateInfo createInfo { };
@@ -41,10 +39,5 @@ Buffer::Buffer(const Device& device, const vma::raii::Allocator& allocator, cons
 
     m_data = allocationInfo.pMappedData;
     m_address = device->getBufferAddress({ *m_handle });
-
-    vma::VirtualBlockCreateInfo virtualBlockInfo { };
-    virtualBlockInfo.size = virtualAllocationSize.value_or(size);
-
-    m_memoryBlock = vma::raii::VirtualBlock { virtualBlockInfo };
 }
 }
