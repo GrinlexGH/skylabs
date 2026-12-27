@@ -1,10 +1,29 @@
 #include "skylabs/engine/engine.hpp"
 
+#include <chrono>
+#include <memory>
+#include <ratio>
+#include <span>
+#include <string>
+#include <variant>
+
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_video.h>
+#include <fmt/format.h>
 #include <tracy/Tracy.hpp>
 
+#include "skylabs/engine/camera.hpp"
+#include "skylabs/engine/event_pump.hpp"
+#include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/logging.hpp"
+#include "skylabs/engine/sdl/context.hpp"
 #include "skylabs/engine/sdl/filesystem.hpp"
 #include "skylabs/engine/sdl/sdl.hpp"
+#include "skylabs/engine/sdl/vulkan_adapter.hpp"
+#include "skylabs/engine/sdl/window.hpp"
+#include "skylabs/engine/utils.hpp"
 
 #ifdef PLATFORM_ANDROID
 #include "skylabs/engine/sdl/log_sink.hpp"

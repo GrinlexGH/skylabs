@@ -75,8 +75,9 @@ Filesystem::Filesystem(std::unique_ptr<IFilesystemBackend> backend) : m_backend(
 
 void Filesystem::Mount(const std::string_view scheme, const std::string_view physicalPath) {
     assert(!scheme.empty() && "Mount scheme must not be empty");
-    assert(physicalPath.find("://") == std::string_view::npos &&
-           "Mount physicalPath must not contain '://'");
+    assert(scheme.find("://") == std::string_view::npos &&
+           physicalPath.find("://") == std::string_view::npos &&
+           "Scheme and physical path must not contain '://'");
 
     std::string normalizedPath { physicalPath };
     if (!normalizedPath.empty()) {
