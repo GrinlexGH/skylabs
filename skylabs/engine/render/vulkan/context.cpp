@@ -201,7 +201,8 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
     //
     // Features:
     //  maintenance5
-    //  extendedFlags
+    //  memoryPriority
+    //  pageableDeviceLocalMemory
     //
     // !!! DO NOT FORGET TO UPDATE EXTENSION FEATURES TO CORE FEATURES WHEN UPDATING API VERSION
 
@@ -214,12 +215,6 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
         caps.maintenance5 = physicalDevice.enable_extension_features_if_present(maintenance5);
     }
 
-    if (physicalDevice.enable_extension_if_present(vk::KHRExtendedFlagsExtensionName)) {
-        vk::PhysicalDeviceExtendedFlagsFeaturesKHR extendedFlags { };
-        extendedFlags.extendedFlags = vk::True;
-        caps.extendedFlags = physicalDevice.enable_extension_features_if_present(extendedFlags);
-    }
-
     if (physicalDevice.enable_extension_if_present(vk::EXTMemoryPriorityExtensionName)) {
         vk::PhysicalDeviceMemoryPriorityFeaturesEXT memoryPriority { };
         memoryPriority.memoryPriority = vk::True;
@@ -227,7 +222,8 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
 
         // Don't care, just try to enable
         if (physicalDevice.enable_extension_if_present(vk::EXTPageableDeviceLocalMemoryExtensionName)) {
-            vk::PhysicalDevicePageableDeviceLocalMemoryFeaturesEXT pageable { vk::True };
+            vk::PhysicalDevicePageableDeviceLocalMemoryFeaturesEXT pageable { };
+            pageable.pageableDeviceLocalMemory = vk::True;
             physicalDevice.enable_extension_features_if_present(pageable);
         }
     }

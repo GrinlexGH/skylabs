@@ -8,6 +8,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -26,6 +27,7 @@
 #include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/logging.hpp"
 #include "skylabs/engine/render/vulkan/bindless.hpp"
+#include "skylabs/engine/render/vulkan/command_buffer.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 #include "skylabs/engine/render/vulkan/image.hpp"
 #include "skylabs/engine/utils.hpp"
@@ -59,6 +61,43 @@ glm::mat4 ReverseZPerspective(const unsigned int width, const unsigned int heigh
 }
 
 namespace sk::render::vulkan {
+Renderer::UploadContext::UploadContext(const Context& context)
+    : m_device(&*context.GetDevice()),
+      m_queue(&*context.GetQueues().graphics),
+      m_allocator(&context.Allocator()) {
+    vk::CommandPoolCreateInfo loadingCmdPoolCreateInfo { };
+    loadingCmdPoolCreateInfo.setQueueFamilyIndex(context.GetQueues().graphics.FamilyIndex());
+    m_cmdPool = vk::raii::CommandPool { *m_device, loadingCmdPoolCreateInfo };
+
+    vk::CommandBufferAllocateInfo loadingCmdAllocateInfo { };
+    loadingCmdAllocateInfo.setCommandBufferCount(1);
+    loadingCmdAllocateInfo.setCommandPool(m_cmdPool);
+    m_cmd = CommandBuffer { std::move(m_device->allocateCommandBuffers(loadingCmdAllocateInfo).back()) };
+
+    m_fence = vk::raii::Fence { *m_device, vk::FenceCreateInfo { } };
+}
+
+void Renderer::UploadContext::UploadImage(std::span<const std::byte> pixels, const Image& dst,
+                                          bool generateMipmaps, Usage dstUsage) {
+    Buffer stagingBuffer { *m_device, *m_allocator, pixels.size_bytes(), MemoryLocation::eHostVisible,
+                           vk::BufferUsageFlagBits::eTransferSrc };
+
+    std::memcpy(stagingBuffer.HostAddress(), pixels.data(), pixels.size_bytes());
+
+    ImmediateSubmit([&](const CommandBuffer& cmd) {
+        cmd.PipelineBarrier(
+            { ImageBarrier { dst, dst.FullRange(), Usage::eNone, Usage::eTransferWrite } });
+        cmd.Copy(stagingBuffer, dst);
+
+        if (generateMipmaps) {
+            cmd.GenerateMipmaps(dst, Usage::eTransferWrite, dstUsage);
+        } else {
+            cmd.PipelineBarrier(
+                { ImageBarrier { dst, dst.FullRange(), Usage::eTransferWrite, dstUsage } });
+        }
+    });
+}
+
 Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapter,
                    const filesystem::Filesystem& filesystem)
     : m_filesystem(&filesystem), m_context(window, osAdapter) {
@@ -67,47 +106,10 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
                               m_context.Surface(),         3,
                               vk::PresentModeKHR::eMailbox };
 
-    vk::CommandPoolCreateInfo loadingCmdPoolCreateInfo { };
-    loadingCmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
-
-    m_loadingCmdPool = vk::raii::CommandPool { *m_context.GetDevice(), loadingCmdPoolCreateInfo };
-
-    vk::CommandBufferAllocateInfo loadingCmdAllocateInfo { };
-    loadingCmdAllocateInfo.commandBufferCount = 1;
-    loadingCmdAllocateInfo.commandPool = m_loadingCmdPool;
-
-    m_loadingCmd = CommandBuffer {
-        *m_context.GetDevice(),
-        std::move(m_context.GetDevice()->allocateCommandBuffers(loadingCmdAllocateInfo).back())
-    };
+    m_uploadContext = UploadContext { m_context };
 
     // Frame synchronization
-    for (auto i : utils::Range(kFramesInFlight)) {
-        vk::CommandPoolCreateInfo cmdPoolCreateInfo { };
-        cmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
-
-        m_frames[i].cmdPool = vk::raii::CommandPool { *m_context.GetDevice(), cmdPoolCreateInfo };
-
-        vk::CommandBufferAllocateInfo cmdAllocateInfo { };
-        cmdAllocateInfo.commandBufferCount = 1;
-        cmdAllocateInfo.commandPool = m_frames[i].cmdPool;
-
-        m_frames[i].cmd = CommandBuffer {
-            *m_context.GetDevice(),
-            std::move(m_context.GetDevice()->allocateCommandBuffers(cmdAllocateInfo).back())
-        };
-
-        vk::FenceCreateInfo fenceCreateInfo { };
-        fenceCreateInfo.flags = vk::FenceCreateFlagBits::eSignaled;
-
-        m_frames[i].fence = vk::raii::Fence { *m_context.GetDevice(), fenceCreateInfo };
-
-        vk::SemaphoreCreateInfo semaphoreCreateInfo { };
-        m_frames[i].imageAvailable = vk::raii::Semaphore { *m_context.GetDevice(), semaphoreCreateInfo };
-
-        m_frames[i].viewProjection = Buffer { m_context.GetDevice(), m_context.Allocator(),
-                                              sizeof(ViewProjection), MemoryLocation::eHostVisible };
-    }
+    CreateFrameData();
 
     // Base pipeline
     m_texture = LoadTexture("assets://texture.jpg", "Watermelons");
@@ -153,6 +155,30 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
                                       .shaders = { &vert, &frag },
                                       .vertexBindings = { },
                                       .renderingInfo = { { }, colorFormats } } };
+}
+
+void Renderer::CreateFrameData() {
+    for (auto i : utils::Range(kFramesInFlight)) {
+        vk::CommandPoolCreateInfo cmdPoolCreateInfo { };
+        cmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
+        m_frames[i].cmdPool = vk::raii::CommandPool { *m_context.GetDevice(), cmdPoolCreateInfo };
+
+        vk::CommandBufferAllocateInfo cmdAllocateInfo { };
+        cmdAllocateInfo.commandBufferCount = 1;
+        cmdAllocateInfo.commandPool = m_frames[i].cmdPool;
+        m_frames[i].cmd = CommandBuffer { std::move(
+            m_context.GetDevice()->allocateCommandBuffers(cmdAllocateInfo).back()) };
+
+        vk::FenceCreateInfo fenceCreateInfo { };
+        fenceCreateInfo.flags = vk::FenceCreateFlagBits::eSignaled;
+        m_frames[i].fence = vk::raii::Fence { *m_context.GetDevice(), fenceCreateInfo };
+
+        vk::SemaphoreCreateInfo semaphoreCreateInfo { };
+        m_frames[i].imageAvailable = vk::raii::Semaphore { *m_context.GetDevice(), semaphoreCreateInfo };
+
+        m_frames[i].viewProjection = Buffer { *m_context.GetDevice(), m_context.Allocator(),
+                                              sizeof(ViewProjection), MemoryLocation::eHostVisible };
+    }
 }
 
 Renderer::~Renderer() {
@@ -344,23 +370,12 @@ void Renderer::MarkSurfaceLost() { m_surfaceLost = true; }
 Image Renderer::LoadTexture(const std::string& path, const std::string& debugName) {
     std::unique_ptr<filesystem::IImage> ramTexture =
         m_filesystem->LoadImage(path, filesystem::ImageFormat::eRGBA32);
-
     if (!ramTexture) {
         throw std::runtime_error(fmt::format("Failed to load texture: {}", path));
     }
 
     auto [width, height] = ramTexture->Extent();
     const vk::DeviceSize imageSize = static_cast<vk::DeviceSize>(width) * height * 4;
-
-    if (m_stagingBuffer.Size() < imageSize) {
-        m_stagingBuffer =
-            Buffer { m_context.GetDevice(), m_context.Allocator(), imageSize,
-                     MemoryLocation::eHostVisible, vk::BufferUsageFlagBits2::eTransferSrc };
-    }
-
-    std::memcpy(m_stagingBuffer.HostAddress(), ramTexture->Pixels(),
-                static_cast<std::size_t>(imageSize));
-
     const std::uint32_t mipLevels =
         static_cast<std::uint32_t>(std::floor(std::log2(std::max(width, height)))) + 1;
 
@@ -372,13 +387,8 @@ Image Renderer::LoadTexture(const std::string& path, const std::string& debugNam
                             vk::ImageUsageFlagBits::eSampled;
     Image vramTexture { m_context.Allocator(), imageCreateInfo };
 
-    m_loadingCmd.ImmediateSubmit(*m_context.GetQueues().graphics, [&](const CommandBuffer& cmd) {
-        cmd.PipelineBarrier({ ImageBarrier { vramTexture, vramTexture.FullRange(), Usage::eNone,
-                                             Usage::eTransferWrite } });
-        cmd.Copy(m_stagingBuffer, vramTexture);
-        cmd.GenerateMipmaps(vramTexture);
-    });
-    m_loadingCmdPool.reset();
+    m_uploadContext.UploadImage({ static_cast<std::byte*>(ramTexture->Pixels()), imageSize },
+                                vramTexture);
 
     if (m_context.GetDevice().Caps().debugUtils) {
         m_context.GetDevice()->setDebugUtilsObjectNameEXT(*vramTexture, debugName);

@@ -91,8 +91,8 @@ UsageState GetUsageState(const sk::render::vulkan::Usage usage) {
 }
 
 namespace sk::render::vulkan {
-CommandBuffer::CommandBuffer(const vk::raii::Device& device, vk::raii::CommandBuffer&& commandBuffer)
-    : m_device(&device), m_handle(std::move(commandBuffer)) { }
+CommandBuffer::CommandBuffer(vk::raii::CommandBuffer&& commandBuffer)
+    : m_handle(std::move(commandBuffer)) { }
 
 void CommandBuffer::PipelineBarrier(
     const std::vector<std::variant<ImageBarrier, BufferBarrier>>& barriers) const {

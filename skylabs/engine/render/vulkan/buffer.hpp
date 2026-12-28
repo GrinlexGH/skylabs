@@ -15,8 +15,8 @@ enum class MemoryLocation : std::uint8_t {
 class Buffer {
 public:
     explicit Buffer(std::nullptr_t) { }
-    Buffer(const Device& device, const vma::raii::Allocator& allocator, vk::DeviceSize size,
-           MemoryLocation location, vk::BufferUsageFlags2 usage = { });
+    Buffer(const vk::raii::Device& device, const vma::raii::Allocator& allocator, vk::DeviceSize size,
+           MemoryLocation location, vk::BufferUsageFlags usage = { });
 
     [[nodiscard]] const vma::raii::Buffer& operator*() const noexcept { return m_handle; }
     [[nodiscard]] const vma::raii::Buffer* operator->() const noexcept { return &m_handle; }

@@ -36,7 +36,6 @@ struct DeviceCaps {
     std::uint32_t apiVersion = vk::ApiVersion10;
     bool debugUtils = false;
     bool maintenance5 = false;
-    bool extendedFlags = false;
     bool memoryPriority = false;
 };
 

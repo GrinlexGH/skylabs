@@ -1,10 +1,16 @@
 #pragma once
 #include <array>
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
+#include <stdexcept>
 #include <string>
 
 #include <glm/ext/matrix_float4x4.hpp>
+#include <vk_mem_alloc_raii.hpp>
+#include <vulkan/vulkan_raii.hpp>
 
 #include "skylabs/engine/filesystem.hpp"
 #include "skylabs/engine/render/renderer.hpp"
@@ -58,6 +64,7 @@ private:
         CommandBuffer cmd { nullptr };
         vk::raii::Fence fence { nullptr };
         vk::raii::Semaphore imageAvailable { nullptr };
+
         Buffer viewProjection { nullptr };
     };
 
@@ -65,10 +72,52 @@ private:
     std::uint32_t m_frameIndex = 0;
     std::uint32_t m_currentImageIndex = std::numeric_limits<std::uint32_t>::max();
 
+    void CreateFrameData();
+
     // Resource loading
-    vk::raii::CommandPool m_loadingCmdPool { nullptr };
-    CommandBuffer m_loadingCmd { nullptr };
-    Buffer m_stagingBuffer { nullptr };
+    class UploadContext {
+    public:
+        UploadContext(std::nullptr_t) { }
+        UploadContext(const Context& context);
+
+        void UploadImage(std::span<const std::byte> pixels, const Image& dst,
+                         bool generateMipmaps = true, Usage dstUsage = Usage::eSampledFragment);
+
+        template <typename F>
+            requires requires(const F& f, const CommandBuffer& cmd) {
+                { f(cmd) } -> std::same_as<void>;
+            }
+        void ImmediateSubmit(const F& func) const {
+            m_cmdPool.reset();
+            m_cmd->begin({ vk::CommandBufferUsageFlagBits::eOneTimeSubmit });
+            func(m_cmd);
+            m_cmd->end();
+
+            vk::CommandBufferSubmitInfo cmdInfo { };
+            cmdInfo.setCommandBuffer(*m_cmd);
+
+            vk::SubmitInfo2 submit { };
+            submit.setCommandBufferInfos(cmdInfo);
+            m_queue->submit2(submit, *m_fence);
+
+            if (m_device->waitForFences({ *m_fence }, true, std::numeric_limits<std::uint64_t>::max()) !=
+                vk::Result::eSuccess) {
+                throw std::runtime_error { "Failed to wait for single-time command fence" };
+            }
+
+            m_device->resetFences({ *m_fence });
+        }
+
+    private:
+        const vk::raii::Device* m_device = nullptr;
+        const vk::raii::Queue* m_queue = nullptr;
+        const vma::raii::Allocator* m_allocator = nullptr;
+        vk::raii::CommandPool m_cmdPool { nullptr };
+        CommandBuffer m_cmd { nullptr };
+        vk::raii::Fence m_fence { nullptr };
+    };
+
+    UploadContext m_uploadContext { nullptr };
 
     Image m_texture { nullptr };
     vk::raii::Sampler m_sampler { nullptr };

@@ -1,9 +1,6 @@
 #pragma once
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
-#include <stdexcept>
 #include <variant>
 #include <vector>
 
@@ -54,34 +51,10 @@ struct BufferCopyOffsets {
 class CommandBuffer {
 public:
     explicit CommandBuffer(std::nullptr_t) { }
-    explicit CommandBuffer(const vk::raii::Device& device, vk::raii::CommandBuffer&& commandBuffer);
+    explicit CommandBuffer(vk::raii::CommandBuffer&& commandBuffer);
 
     [[nodiscard]] const vk::raii::CommandBuffer& operator*() const noexcept { return m_handle; }
     [[nodiscard]] const vk::raii::CommandBuffer* operator->() const noexcept { return &m_handle; }
-
-    template <typename F>
-        requires requires(const F& f, const CommandBuffer& cmd) {
-            { f(cmd) } -> std::same_as<void>;
-        }
-    void ImmediateSubmit(const vk::raii::Queue& queue, const F& func) const {
-        m_handle.begin({ vk::CommandBufferUsageFlagBits::eOneTimeSubmit });
-        func(*this);
-        m_handle.end();
-
-        const vk::raii::Fence fence { *m_device, vk::FenceCreateInfo { } };
-
-        vk::CommandBufferSubmitInfo cmdInfo { };
-        cmdInfo.setCommandBuffer(*m_handle);
-
-        vk::SubmitInfo2 submit { };
-        submit.setCommandBufferInfos(cmdInfo);
-        queue.submit2(submit, *fence);
-
-        if (m_device->waitForFences({ *fence }, true, std::numeric_limits<std::uint64_t>::max()) !=
-            vk::Result::eSuccess) {
-            throw std::runtime_error { "Failed to wait for single-time command fence" };
-        }
-    }
 
     void PipelineBarrier(const std::vector<std::variant<ImageBarrier, BufferBarrier>>& barriers) const;
 
@@ -93,7 +66,6 @@ public:
                          Usage dstUsage = Usage::eSampledFragment) const;
 
 private:
-    const vk::raii::Device* m_device = nullptr;
     vk::raii::CommandBuffer m_handle { nullptr };
 };
 }

@@ -2,27 +2,16 @@
 
 #include <cassert>
 
-#include "skylabs/engine/utils.hpp"
+#include "vulkan/vulkan.hpp"
 
 namespace sk::render::vulkan {
-Buffer::Buffer(const Device& device, const vma::raii::Allocator& allocator, const vk::DeviceSize size,
-               const MemoryLocation location, vk::BufferUsageFlags2 usage)
+Buffer::Buffer(const vk::raii::Device& device, const vma::raii::Allocator& allocator,
+               const vk::DeviceSize size, const MemoryLocation location, vk::BufferUsageFlags usage)
     : m_size(size) {
-    vk::BufferUsageFlags2CreateInfo usageFlags2 { };
     vk::BufferCreateInfo createInfo { };
     createInfo.size = size;
     createInfo.sharingMode = vk::SharingMode::eExclusive;
-
-    usage |= vk::BufferUsageFlagBits2::eShaderDeviceAddress;
-
-    if (device.Caps().maintenance5 || device.Caps().extendedFlags) {
-        usageFlags2.usage = usage;
-        utils::vulkan::PrependPNext(createInfo, usageFlags2);
-    } else {
-        const VkBufferUsageFlags2 raw = static_cast<VkBufferUsageFlags2>(usage);
-        assert(raw >> 32u == 0 && "Usage requires VK_KHR_maintenance5");
-        createInfo.usage = vk::BufferUsageFlags { static_cast<VkBufferUsageFlags>(raw) };
-    }
+    createInfo.usage = usage | vk::BufferUsageFlagBits::eShaderDeviceAddress;
 
     vma::AllocationCreateInfo allocationCreateInfo { };
     if (location == MemoryLocation::eDeviceOnly) {
@@ -38,6 +27,6 @@ Buffer::Buffer(const Device& device, const vma::raii::Allocator& allocator, cons
                                    vk::Optional { allocationInfo } };
 
     m_data = allocationInfo.pMappedData;
-    m_address = device->getBufferAddress({ *m_handle });
+    m_address = device.getBufferAddress({ *m_handle });
 }
 }
