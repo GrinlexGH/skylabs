@@ -13,16 +13,20 @@ struct VSOutput {
     float2 uv;
 };
 
-static const float2 kPositions[3] = {
-    float2( 0.0, -0.5),
-    float2( 0.5,  0.5),
-    float2(-0.5,  0.5)
+static const float3 kPositions[6] = {
+    float3( 0.0, -0.5, 0.0),
+    float3( 0.5,  0.5, 0.0),
+    float3(-0.5,  0.5, 0.0),
+
+    float3(0.5, -0.5, -0.5),
+    float3(1.0,  0.5, -0.5),
+    float3(0.0,  0.5, -0.5)
 };
 
-static const float2 kUVs[3] = {
+static const float2 kUVs[6] = {
     float2(0.5, 1.0),
     float2(1.0, 0.0),
-    float2(0.0, 0.0)
+    float2(0.0, 0.0),
 };
 
 [[vk::binding(0, 0)]] Texture2D gTextures[];
@@ -45,12 +49,13 @@ struct PushConstants {
 VSOutput vertexMain(uint index : SV_VulkanVertexID) {
     let vp = pc.vp.get();
     VSOutput output;
-    output.pos = mul(vp->projection, mul(vp->view, float4(kPositions[index], 0.0, 1.0)));
-    output.uv = (kUVs[index] - float2(0.5, 0.5)) * 4 + float2(0.5, 0.5);
+    output.pos = mul(vp->projection, mul(vp->view, float4(kPositions[index], 1.0)));
+    output.uv = (kUVs[index % 3] - float2(0.5, 0.5)) * 4 + float2(0.5, 0.5);
     return output;
 }
 
 [shader("fragment")]
 float4 fragmentMain(VSOutput input) : SV_Target {
-    return gTextures[pc.textureIndex].Sample(gSamplers[pc.samplerIndex], input.uv);
+    return gTextures[pc.textureIndex]
+        .Sample(gSamplers[pc.samplerIndex], input.uv);
 }

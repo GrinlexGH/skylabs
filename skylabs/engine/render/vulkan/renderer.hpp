@@ -19,6 +19,7 @@
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 #include "skylabs/engine/render/vulkan/context.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
+#include "skylabs/engine/render/vulkan/image.hpp"
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"
 #include "skylabs/engine/render/vulkan/swapchain.hpp"
 #include "skylabs/engine/window.hpp"
@@ -66,6 +67,7 @@ private:
         vk::raii::Semaphore imageAvailable { nullptr };
 
         Buffer viewProjection { nullptr };
+        Attachment depth { nullptr };
     };
 
     std::array<FrameData, kFramesInFlight> m_frames;

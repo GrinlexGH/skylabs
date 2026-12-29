@@ -141,7 +141,9 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     m_textureHandle = m_bindless.RegisterTexture(m_textureView);
     m_samplerHandle = m_bindless.RegisterSampler(m_sampler);
 
-    vk::PushConstantRange pushConstant { vk::ShaderStageFlagBits::eAllGraphics, 0, sizeof(TexturePush) };
+    vk::PushConstantRange pushConstant {
+        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, sizeof(TexturePush)
+    };
 
     vk::PipelineLayoutCreateInfo createInfo { };
     createInfo.setSetLayouts({ *m_bindless.Layout() });
@@ -150,11 +152,12 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     m_pipelineLayout = { *m_context.GetDevice(), createInfo };
 
     std::array colorFormats { m_swapchain.SurfaceFormat().format };
-    m_pipeline = GraphicsPipeline { m_context.GetDevice(),
-                                    { .layout = m_pipelineLayout,
-                                      .shaders = { &vert, &frag },
-                                      .vertexBindings = { },
-                                      .renderingInfo = { { }, colorFormats } } };
+    m_pipeline =
+        GraphicsPipeline { m_context.GetDevice(),
+                           { .layout = m_pipelineLayout,
+                             .shaders = { &vert, &frag },
+                             .vertexBindings = { },
+                             .renderingInfo = { { }, colorFormats, m_frames[0].depth.Format() } } };
 }
 
 void Renderer::CreateFrameData() {
@@ -178,6 +181,13 @@ void Renderer::CreateFrameData() {
 
         m_frames[i].viewProjection = Buffer { *m_context.GetDevice(), m_context.Allocator(),
                                               sizeof(ViewProjection), MemoryLocation::eHostVisible };
+
+        m_frames[i].depth =
+            Attachment { *m_context.GetDevice(), m_context.Allocator(),
+                         ImageCreateInfo { .format = vk::Format::eD32Sfloat,
+                                           .extent = vk::Extent3D { m_swapchain.Extent(), 1 },
+                                           .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+                                           .queueFamilies = { } } };
     }
 }
 
@@ -236,7 +246,11 @@ void Renderer::BeginFrame() {
     cmd.PipelineBarrier({ ImageBarrier { .image = m_swapchain.Images()[m_currentImageIndex],
                                          .range = m_swapchain.Images()[m_currentImageIndex].FullRange(),
                                          .oldUsage = Usage::eSwapchainAcquire,
-                                         .newUsage = Usage::eColorAttachment } });
+                                         .newUsage = Usage::eColorAttachment },
+                          ImageBarrier { .image = frame.depth,
+                                         .range = frame.depth.FullRange(),
+                                         .oldUsage = Usage::eNone,
+                                         .newUsage = Usage::eDepthWrite } });
 
     m_frameActive = true;
 }
@@ -272,18 +286,25 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
     const auto& cmd = frame.cmd;
     const auto& swapchainImage = m_swapchain.Images()[m_currentImageIndex];
 
-    vk::RenderingAttachmentInfo attachInfo { };
-    attachInfo.imageView = *swapchainImage.View();
-    attachInfo.imageLayout = vk::ImageLayout::eColorAttachmentOptimal;
-    attachInfo.loadOp = vk::AttachmentLoadOp::eClear;
-    attachInfo.storeOp = vk::AttachmentStoreOp::eStore;
-    attachInfo.clearValue.color = std::array { 0.0f, 0.0f, 0.0f, 0.0f };
+    vk::RenderingAttachmentInfo colorAttachmentInfo { };
+    colorAttachmentInfo.imageView = *swapchainImage.View();
+    colorAttachmentInfo.imageLayout = vk::ImageLayout::eColorAttachmentOptimal;
+    colorAttachmentInfo.loadOp = vk::AttachmentLoadOp::eClear;
+    colorAttachmentInfo.storeOp = vk::AttachmentStoreOp::eStore;
+    colorAttachmentInfo.clearValue.color = vk::ClearColorValue { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    vk::RenderingAttachmentInfo depthAttachmentInfo { };
+    depthAttachmentInfo.imageView = *frame.depth.View();
+    depthAttachmentInfo.imageLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal;
+    depthAttachmentInfo.loadOp = vk::AttachmentLoadOp::eClear;
+    depthAttachmentInfo.storeOp = vk::AttachmentStoreOp::eDontCare;
+    depthAttachmentInfo.clearValue.depthStencil = vk::ClearDepthStencilValue { 0.0f };
 
     vk::RenderingInfo renderInfo { };
     renderInfo.renderArea = vk::Rect2D { { 0, 0 }, swapchainImage.Extent2D() };
     renderInfo.layerCount = 1;
-    renderInfo.colorAttachmentCount = 1;
-    renderInfo.pColorAttachments = &attachInfo;
+    renderInfo.setColorAttachments({ colorAttachmentInfo });
+    renderInfo.pDepthAttachment = &depthAttachmentInfo;
 
     cmd->beginRendering(renderInfo);
 
@@ -298,9 +319,10 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
         .textureIndex = m_textureHandle,
         .samplerIndex = m_samplerHandle,
     };
-    cmd->pushConstants<TexturePush>(m_pipeline.Layout(), vk::ShaderStageFlagBits::eAllGraphics, 0,
-                                    pushConstants);
-    cmd->draw(3, 1, 0, 0);
+    cmd->pushConstants<TexturePush>(
+        m_pipeline.Layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+        pushConstants);
+    cmd->draw(6, 1, 0, 0);
 
     cmd->endRendering();
 }
@@ -363,7 +385,18 @@ void Renderer::OnDeviceReset() {
     m_surfaceLost = false;
 }
 
-void Renderer::RecreateSwapchain() { m_swapchain = Swapchain { m_swapchain, { } }; }
+void Renderer::RecreateSwapchain() {
+    m_swapchain = Swapchain { m_swapchain, { } };
+
+    for (auto i : utils::Range(kFramesInFlight)) {
+        m_frames[i].depth =
+            Attachment { *m_context.GetDevice(), m_context.Allocator(),
+                         ImageCreateInfo { .format = vk::Format::eD32Sfloat,
+                                           .extent = vk::Extent3D { m_swapchain.Extent(), 1 },
+                                           .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+                                           .queueFamilies = { } } };
+    }
+}
 
 void Renderer::MarkSurfaceLost() { m_surfaceLost = true; }
 
