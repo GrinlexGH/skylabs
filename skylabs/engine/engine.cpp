@@ -70,7 +70,7 @@ void Engine::Run() {
             // Alternatively we can do a separate render thread
             if (std::holds_alternative<input::WindowExposeEvent>(event)) {
                 const auto engine = static_cast<Engine*>(userData);
-                engine->DrawFrame(engine->CalculateDeltaTime());
+                engine->OnEvent(event);
                 return false;
             }
             return true;
@@ -104,6 +104,13 @@ void Engine::OnEvent(const input::Event& event) {
         [&](input::QuitEvent) { m_quit = true; },
         [&](input::DeviceResetEvent) {
             if (m_renderer) m_renderer->OnDeviceReset();
+        },
+        [&](input::WindowResizeEvent) {
+            if (m_renderer) m_renderer->MarkSwapchainDirty();
+        },
+        [&](input::WindowExposeEvent) {
+            if (m_renderer) m_renderer->MarkSwapchainDirty();
+            DrawFrame(CalculateDeltaTime());
         },
         [&](const input::MouseMotionEvent& e) { m_camera.ProcessMouseMovement(e.dx, -e.dy); },
         [&](const input::KeyEvent e) {

@@ -290,6 +290,7 @@ Context::Context(const IWindow* window, const IOSAdapter* osAdapter)
 }
 
 void Context::RecreateSurface() {
+    m_surface.clear();
     m_surface = vk::raii::SurfaceKHR { m_instance, m_osAdapter->CreateSurface(*m_instance) };
 }
 }

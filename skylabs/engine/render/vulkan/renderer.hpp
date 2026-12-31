@@ -41,6 +41,8 @@ public:
 
     void OnDeviceReset() override;
 
+    void MarkSwapchainDirty();
+
 private:
     static constexpr auto kFramesInFlight = 2;
     static constexpr auto kGeometryPoolSize = static_cast<vk::DeviceSize>(128 * 1024 * 1024);
@@ -54,6 +56,7 @@ private:
 
     Context m_context;
     Swapchain m_swapchain { nullptr };
+    bool m_dirtySwapchain = false;
 
     // Frame integrity
     bool m_frameActive = false;
@@ -114,6 +117,7 @@ private:
         const vk::raii::Device* m_device = nullptr;
         const vk::raii::Queue* m_queue = nullptr;
         const vma::raii::Allocator* m_allocator = nullptr;
+
         vk::raii::CommandPool m_cmdPool { nullptr };
         CommandBuffer m_cmd { nullptr };
         vk::raii::Fence m_fence { nullptr };

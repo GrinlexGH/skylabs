@@ -100,14 +100,15 @@ Swapchain::Swapchain(const Swapchain& oldSwapchain, const SwapchainRecreateInfo&
                 *oldSwapchain.m_handle) { }
 
 void Swapchain::Clear() {
-    m_handle.clear();
     m_images.clear();
+    m_handle.clear();
     m_renderFinishedSemaphores.clear();
 }
 
 bool Swapchain::IsOutdated() const {
     // Is the check too crude?
     const vk::SurfaceCapabilitiesKHR caps = SurfaceCapabilities(*m_physicalDevice, *m_surface);
-    return SurfaceExtent(caps, m_window) != m_extent || caps.currentTransform != m_surfaceTransform;
+    return !*m_handle || SurfaceExtent(caps, m_window) != m_extent ||
+           caps.currentTransform != m_surfaceTransform;
 }
 }

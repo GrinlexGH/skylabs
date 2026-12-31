@@ -205,11 +205,14 @@ void Renderer::BeginFrame() {
     FrameData& frame = m_frames[m_frameIndex];
 
     try {
-        // This part should handle suboptimal
         // May throw surface lost error
-        if (m_swapchain.IsOutdated()) {
-            m_context.GetDevice()->waitIdle();
-            RecreateSwapchain();
+        if (m_dirtySwapchain) {
+            if (m_swapchain.IsOutdated()) {
+                m_context.GetDevice()->waitIdle();
+                RecreateSwapchain();
+            }
+
+            m_dirtySwapchain = false;
         }
 
         {
@@ -230,10 +233,14 @@ void Renderer::BeginFrame() {
             std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
                 std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
 
-            // If we still can't restore the swapchain, we simply return
+            // If we still can't restore the swapchain, simply skip the frame
             if (result == vk::Result::eErrorOutOfDateKHR) {
                 return;
+            } else if (result == vk::Result::eSuboptimalKHR) {
+                MarkSwapchainDirty();
             }
+        } else if (result == vk::Result::eSuboptimalKHR) {
+            MarkSwapchainDirty();
         }
     } catch (const vk::SurfaceLostKHRError&) {
         MarkSurfaceLost();
@@ -367,15 +374,19 @@ void Renderer::EndFrame() {
         presentInfo.setWaitSemaphores(*m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex]);
         presentInfo.setSwapchains({ **m_swapchain });
         presentInfo.setImageIndices({ m_currentImageIndex });
-        if (const vk::Result result = m_context.GetQueues().present->presentKHR(presentInfo);
-            result == vk::Result::eErrorOutOfDateKHR) {
+        const vk::Result result = m_context.GetQueues().present->presentKHR(presentInfo);
+        if (result == vk::Result::eErrorOutOfDateKHR) {
             m_context.GetDevice()->waitIdle();
             RecreateSwapchain();
+        } else if (result == vk::Result::eSuboptimalKHR) {
+            MarkSwapchainDirty();
         }
     } catch (const vk::SurfaceLostKHRError&) {
         MarkSurfaceLost();
     }
 }
+
+void Renderer::MarkSwapchainDirty() { m_dirtySwapchain = true; }
 
 void Renderer::OnDeviceReset() {
     m_context.GetDevice()->waitIdle();
@@ -396,6 +407,8 @@ void Renderer::RecreateSwapchain() {
                                            .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
                                            .queueFamilies = { } } };
     }
+
+    m_dirtySwapchain = false;
 }
 
 void Renderer::MarkSurfaceLost() { m_surfaceLost = true; }
