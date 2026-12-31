@@ -321,14 +321,17 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
     cmd->setScissor(0, { { { 0, 0 }, swapchainImage.Extent2D() } });
     cmd->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_pipeline.Layout(), 0, m_bindless.Set(),
                             { });
+
     TexturePush pushConstants {
         .viewProjAddr = frame.viewProjection.DeviceAddress(),
         .textureIndex = m_textureHandle,
         .samplerIndex = m_samplerHandle,
     };
+
     cmd->pushConstants<TexturePush>(
         m_pipeline.Layout(), vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
         pushConstants);
+
     cmd->draw(6, 1, 0, 0);
 
     cmd->endRendering();
@@ -351,20 +354,20 @@ void Renderer::EndFrame() {
     m_context.GetDevice()->resetFences({ frame.fence });
 
     vk::SemaphoreSubmitInfo waitInfo { };
-    waitInfo.setSemaphore(frame.imageAvailable);
-    waitInfo.setStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+    waitInfo.semaphore = frame.imageAvailable;
+    waitInfo.stageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput;
 
     vk::SemaphoreSubmitInfo signalInfo { };
-    signalInfo.setSemaphore(*m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex]);
-    signalInfo.setStageMask(vk::PipelineStageFlagBits2::eAllCommands);
+    signalInfo.semaphore = *m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex];
+    signalInfo.stageMask = vk::PipelineStageFlagBits2::eAllCommands;
 
     vk::CommandBufferSubmitInfo cmdInfo { };
-    cmdInfo.setCommandBuffer(**cmd);
+    cmdInfo.commandBuffer = **cmd;
 
     vk::SubmitInfo2 finalSubmit { };
-    finalSubmit.setWaitSemaphoreInfos(waitInfo);
-    finalSubmit.setCommandBufferInfos(cmdInfo);
-    finalSubmit.setSignalSemaphoreInfos(signalInfo);
+    finalSubmit.setWaitSemaphoreInfos({ waitInfo });
+    finalSubmit.setCommandBufferInfos({ cmdInfo });
+    finalSubmit.setSignalSemaphoreInfos({ signalInfo });
     m_context.GetQueues().graphics->submit2(finalSubmit, frame.fence);
 
     m_frameIndex = (m_frameIndex + 1) % kFramesInFlight;
