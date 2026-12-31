@@ -71,6 +71,11 @@ target_sources(engine
         ${CMAKE_CURRENT_BINARY_DIR}/sk_project_info.hpp
 )
 
+get_target_property(engine_sources engine SOURCE_SET)
+get_target_property(engine_headers engine HEADER_SET)
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Source Files" FILES ${engine_sources} ${engine_headers})
+source_group("Generated" FILE_SETS generated TARGET engine)
+
 add_dependencies(engine shaders)
 
 target_link_libraries(engine PRIVATE

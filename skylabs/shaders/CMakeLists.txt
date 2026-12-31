@@ -75,12 +75,12 @@ function(skylabs_add_slang_shader target)
             VERBATIM
         )
 
-        target_sources(${target} PRIVATE "${shader_out_path}")
+        target_sources("${target}" PRIVATE "${shader_out_path}")
+        source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Shaders" FILES "${shader_abs_path}")
     endforeach()
 endfunction()
 
 source_group("Generated" REGULAR_EXPRESSION "\\.spv$")
-source_group("Shaders" REGULAR_EXPRESSION "\\.slang$")
 
 skylabs_add_slang_shader(shaders SOURCE shader.slang STAGES vertex fragment)
 skylabs_add_slang_shader(shaders SOURCE shaderSwapchain.slang STAGES vertex fragment)
