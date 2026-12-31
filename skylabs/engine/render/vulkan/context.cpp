@@ -123,10 +123,7 @@ vkb::Instance CreateInstance(const sk::render::vulkan::IOSAdapter* osAdapter) {
     // Debug utils
 #ifdef DEBUG
     if (systemInfo.debug_utils_available) {
-        instanceBuilder
-#ifndef ARCH_32
-            .request_validation_layers()
-#endif
+        instanceBuilder.request_validation_layers()
             .set_debug_callback(reinterpret_cast<PFN_vkDebugUtilsMessengerCallbackEXT>(
                 reinterpret_cast<std::uintptr_t>(DebugCallback)))
             .set_debug_messenger_severity(static_cast<VkDebugUtilsMessageSeverityFlagsEXT>(

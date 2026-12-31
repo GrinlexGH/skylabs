@@ -124,12 +124,6 @@ elseif(LINUX)
     )
 endif()
 
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    target_compile_definitions(skylabs_options INTERFACE ARCH_64)
-elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    target_compile_definitions(skylabs_options INTERFACE ARCH_32)
-endif()
-
 # Helpers
 function(skylabs_copy_runtime_dlls target_name)
     if(WIN32)
