@@ -10,6 +10,7 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 #include <fmt/format.h>
 #include <tracy/Tracy.hpp>
@@ -168,6 +169,8 @@ void Engine::DrawFrame(const float deltaTimeMs) {
         m_renderer->BeginFrame();
         m_renderer->Draw(m_camera.ViewMatrix(), m_camera.Fov(), deltaTimeMs);
         m_renderer->EndFrame();
+    } else {
+        SDL_Delay(32);
     }
 
     ReportFPS(deltaTimeMs);
