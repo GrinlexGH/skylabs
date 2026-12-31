@@ -13,7 +13,6 @@
 
 #include "sk_project_info.hpp"
 #include "skylabs/engine/logging.hpp"
-#include "skylabs/engine/window.hpp"
 
 // Contract:
 //  1. You choose target required Vulkan API version and write WHOLE code only for it
@@ -232,7 +231,7 @@ DeviceResult CreateDevice(vkb::PhysicalDevice& physicalDevice) {
 sk::render::vulkan::Queues QueryQueues(const vkb::Device& device, const vk::raii::Device& raiiDevice) {
     auto getQueue = [&](const vkb::QueueType type) {
         auto [vkQueue, index] = Unwrap(device.get_queue_and_index(type), "Failed to get vulkan queue");
-        return sk::render::vulkan::Queue { raiiDevice, vkQueue, index };
+        return sk::render::vulkan::Queue { vk::raii::Queue { raiiDevice, vkQueue }, index };
     };
 
     return sk::render::vulkan::Queues { .compute = getQueue(vkb::QueueType::compute),
@@ -240,32 +239,31 @@ sk::render::vulkan::Queues QueryQueues(const vkb::Device& device, const vk::raii
                                         .present = getQueue(vkb::QueueType::present) };
 }
 
-vma::raii::Allocator CreateAllocator(const vk::raii::Instance& instance,
-                                     sk::render::vulkan::Device& device,
+vma::raii::Allocator CreateAllocator(const vk::raii::Instance& instance, vk::raii::Device& device,
+                                     sk::render::vulkan::DeviceCaps caps,
                                      const vk::PhysicalDevice physicalDevice) {
     vma::AllocatorCreateFlags flags = vma::AllocatorCreateFlagBits::eKhrMaintenance4 |
                                       vma::AllocatorCreateFlagBits::eBufferDeviceAddress;
 
-    if (device.Caps().maintenance5) {
+    if (caps.maintenance5) {
         flags |= vma::AllocatorCreateFlagBits::eKhrMaintenance5;
     }
 
-    if (device.Caps().memoryPriority) {
+    if (caps.memoryPriority) {
         flags |= vma::AllocatorCreateFlagBits::eExtMemoryPriority;
     }
 
     vma::AllocatorCreateInfo allocatorCreateInfo;
     allocatorCreateInfo.flags = flags;
-    allocatorCreateInfo.vulkanApiVersion = device.Caps().apiVersion;
+    allocatorCreateInfo.vulkanApiVersion = caps.apiVersion;
     allocatorCreateInfo.physicalDevice = physicalDevice;
 
-    return vma::raii::Allocator { instance, *device, allocatorCreateInfo };
+    return vma::raii::Allocator { instance, device, allocatorCreateInfo };
 }
 }
 
 namespace sk::render::vulkan {
-Context::Context(const IWindow* window, const IOSAdapter* osAdapter)
-    : m_window(window), m_osAdapter(osAdapter) {
+Context::Context(const IOSAdapter* osAdapter) : m_osAdapter(osAdapter) {
     vkb::Instance vkbInstance = CreateInstance(osAdapter);
 
     vk::raii::Context vkContext { osAdapter->GetVkGetInstanceProcAddr() };
@@ -283,10 +281,11 @@ Context::Context(const IWindow* window, const IOSAdapter* osAdapter)
 
     auto [vkbDevice, caps] = CreateDevice(vkbPhysicalDevice);
     caps.debugUtils = m_debugUtilsMessenger != nullptr;
-    m_device = Device { vk::raii::Device { m_physicalDevice, vkbDevice.device }, caps };
+    m_device = vk::raii::Device { m_physicalDevice, vkbDevice.device };
+    m_caps = caps;
 
-    m_queues = QueryQueues(vkbDevice, *m_device);
-    m_allocator = CreateAllocator(m_instance, m_device, m_physicalDevice);
+    m_queues = QueryQueues(vkbDevice, m_device);
+    m_allocator = CreateAllocator(m_instance, m_device, m_caps, m_physicalDevice);
 }
 
 void Context::RecreateSurface() {

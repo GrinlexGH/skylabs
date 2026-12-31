@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "skylabs/engine/render/vertex.hpp"
-#include "skylabs/engine/render/vulkan/context.hpp"
 #include "skylabs/engine/render/vulkan/shader.hpp"
 
 namespace sk::render::vulkan {
@@ -24,7 +23,8 @@ struct GraphicsPipelineCreateInfo {
 class GraphicsPipeline {
 public:
     explicit GraphicsPipeline(std::nullptr_t) { }
-    explicit GraphicsPipeline(const Device& device, const GraphicsPipelineCreateInfo& options = { });
+    explicit GraphicsPipeline(const vk::raii::Device& device,
+                              const GraphicsPipelineCreateInfo& options = { });
 
     [[nodiscard]] const vk::raii::Pipeline& operator*() const noexcept { return m_handle; }
     [[nodiscard]] const vk::raii::Pipeline* operator->() const noexcept { return &m_handle; }

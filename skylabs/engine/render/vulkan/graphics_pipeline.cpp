@@ -46,7 +46,8 @@ std::vector<vk::VertexInputAttributeDescription> GenerateAttributeDescriptions(
 }
 
 namespace sk::render::vulkan {
-GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineCreateInfo& options) {
+GraphicsPipeline::GraphicsPipeline(const vk::raii::Device& device,
+                                   const GraphicsPipelineCreateInfo& options) {
     const std::vector vertexAttributeDescriptions =
         GenerateAttributeDescriptions(options.vertexBindings);
 
@@ -158,6 +159,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineC
     vk::PipelineRenderingCreateInfo rendering = options.renderingInfo;
     utils::vulkan::PrependPNext(pipelineInfo, rendering);
 
-    m_handle = vk::raii::Pipeline { *device, nullptr, pipelineInfo };
+    m_handle = vk::raii::Pipeline { device, nullptr, pipelineInfo };
 }
 }

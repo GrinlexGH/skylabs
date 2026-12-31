@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -62,11 +61,11 @@ glm::mat4 ReverseZPerspective(const unsigned int width, const unsigned int heigh
 
 namespace sk::render::vulkan {
 Renderer::UploadContext::UploadContext(const Context& context)
-    : m_device(&*context.GetDevice()),
-      m_queue(&*context.GetQueues().graphics),
+    : m_device(&context.Device()),
+      m_queue(&context.GetQueues().graphics.handle),
       m_allocator(&context.Allocator()) {
     vk::CommandPoolCreateInfo loadingCmdPoolCreateInfo { };
-    loadingCmdPoolCreateInfo.setQueueFamilyIndex(context.GetQueues().graphics.FamilyIndex());
+    loadingCmdPoolCreateInfo.setQueueFamilyIndex(context.GetQueues().graphics.family);
     m_cmdPool = vk::raii::CommandPool { *m_device, loadingCmdPoolCreateInfo };
 
     vk::CommandBufferAllocateInfo loadingCmdAllocateInfo { };
@@ -100,11 +99,8 @@ void Renderer::UploadContext::UploadImage(std::span<const std::byte> pixels, con
 
 Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapter,
                    const filesystem::Filesystem& filesystem)
-    : m_filesystem(&filesystem), m_context(window, osAdapter) {
-    m_swapchain = Swapchain { m_context.PhysicalDevice(),  m_context.GetDevice(),
-                              m_context.GetQueues(),       window,
-                              m_context.Surface(),         3,
-                              vk::PresentModeKHR::eMailbox };
+    : m_filesystem(&filesystem), m_context(osAdapter) {
+    m_swapchain = Swapchain { m_context, window, 3, vk::PresentModeKHR::eMailbox };
 
     m_uploadContext = UploadContext { m_context };
 
@@ -114,12 +110,12 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     // Base pipeline
     m_texture = LoadTexture("assets://texture.jpg", "Watermelons");
 
-    const Shader vert(*m_context.GetDevice(), vk::ShaderStageFlagBits::eVertex,
+    const Shader vert(m_context.Device(), vk::ShaderStageFlagBits::eVertex,
                       filesystem.LoadAsVector32("res://shaders/triangle.vert.spv"));
-    const Shader frag(*m_context.GetDevice(), vk::ShaderStageFlagBits::eFragment,
+    const Shader frag(m_context.Device(), vk::ShaderStageFlagBits::eFragment,
                       filesystem.LoadAsVector32("res://shaders/triangle.frag.spv"));
 
-    m_bindless = Bindless { m_context };
+    m_bindless = Bindless { m_context.PhysicalDevice(), m_context.Device() };
 
     vk::SamplerCreateInfo samplerCreateInfo { };
     samplerCreateInfo.maxLod = vk::LodClampNone;
@@ -129,14 +125,14 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     samplerCreateInfo.addressModeU = vk::SamplerAddressMode::eClampToEdge;
     samplerCreateInfo.addressModeV = vk::SamplerAddressMode::eClampToEdge;
     samplerCreateInfo.addressModeW = vk::SamplerAddressMode::eClampToEdge;
-    m_sampler = vk::raii::Sampler { *m_context.GetDevice(), samplerCreateInfo };
+    m_sampler = vk::raii::Sampler { m_context.Device(), samplerCreateInfo };
 
     vk::ImageViewCreateInfo textureViewCreateInfo { };
     textureViewCreateInfo.image = *m_texture;
     textureViewCreateInfo.viewType = vk::ImageViewType::e2D;
     textureViewCreateInfo.format = m_texture.Format();
     textureViewCreateInfo.subresourceRange = m_texture.FullRange();
-    m_textureView = vk::raii::ImageView { *m_context.GetDevice(), textureViewCreateInfo };
+    m_textureView = vk::raii::ImageView { m_context.Device(), textureViewCreateInfo };
 
     m_textureHandle = m_bindless.RegisterTexture(m_textureView);
     m_samplerHandle = m_bindless.RegisterSampler(m_sampler);
@@ -149,11 +145,11 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
     createInfo.setSetLayouts({ *m_bindless.Layout() });
     createInfo.setPushConstantRanges({ pushConstant });
 
-    m_pipelineLayout = { *m_context.GetDevice(), createInfo };
+    m_pipelineLayout = { m_context.Device(), createInfo };
 
     std::array colorFormats { m_swapchain.SurfaceFormat().format };
     m_pipeline =
-        GraphicsPipeline { m_context.GetDevice(),
+        GraphicsPipeline { m_context.Device(),
                            { .layout = m_pipelineLayout,
                              .shaders = { &vert, &frag },
                              .vertexBindings = { },
@@ -163,27 +159,27 @@ Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapte
 void Renderer::CreateFrameData() {
     for (auto i : utils::Range(kFramesInFlight)) {
         vk::CommandPoolCreateInfo cmdPoolCreateInfo { };
-        cmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.FamilyIndex();
-        m_frames[i].cmdPool = vk::raii::CommandPool { *m_context.GetDevice(), cmdPoolCreateInfo };
+        cmdPoolCreateInfo.queueFamilyIndex = m_context.GetQueues().graphics.family;
+        m_frames[i].cmdPool = vk::raii::CommandPool { m_context.Device(), cmdPoolCreateInfo };
 
         vk::CommandBufferAllocateInfo cmdAllocateInfo { };
         cmdAllocateInfo.commandBufferCount = 1;
         cmdAllocateInfo.commandPool = m_frames[i].cmdPool;
         m_frames[i].cmd = CommandBuffer { std::move(
-            m_context.GetDevice()->allocateCommandBuffers(cmdAllocateInfo).back()) };
+            m_context.Device().allocateCommandBuffers(cmdAllocateInfo).back()) };
 
         vk::FenceCreateInfo fenceCreateInfo { };
         fenceCreateInfo.flags = vk::FenceCreateFlagBits::eSignaled;
-        m_frames[i].fence = vk::raii::Fence { *m_context.GetDevice(), fenceCreateInfo };
+        m_frames[i].fence = vk::raii::Fence { m_context.Device(), fenceCreateInfo };
 
         vk::SemaphoreCreateInfo semaphoreCreateInfo { };
-        m_frames[i].imageAvailable = vk::raii::Semaphore { *m_context.GetDevice(), semaphoreCreateInfo };
+        m_frames[i].imageAvailable = vk::raii::Semaphore { m_context.Device(), semaphoreCreateInfo };
 
-        m_frames[i].viewProjection = Buffer { *m_context.GetDevice(), m_context.Allocator(),
+        m_frames[i].viewProjection = Buffer { m_context.Device(), m_context.Allocator(),
                                               sizeof(ViewProjection), MemoryLocation::eHostVisible };
 
         m_frames[i].depth =
-            Attachment { *m_context.GetDevice(), m_context.Allocator(),
+            Attachment { m_context.Device(), m_context.Allocator(),
                          ImageCreateInfo { .format = vk::Format::eD32Sfloat,
                                            .extent = vk::Extent3D { m_swapchain.Extent(), 1 },
                                            .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
@@ -193,7 +189,7 @@ void Renderer::CreateFrameData() {
 
 Renderer::~Renderer() {
     try {
-        m_context.GetDevice()->waitIdle();
+        m_context.Device().waitIdle();
     } catch (const vk::SystemError& e) {
         log::Error("Failed to destroy renderer: {}", e.what());
     }
@@ -208,7 +204,7 @@ void Renderer::BeginFrame() {
         // May throw surface lost error
         if (m_dirtySwapchain) {
             if (m_swapchain.IsOutdated()) {
-                m_context.GetDevice()->waitIdle();
+                m_context.Device().waitIdle();
                 RecreateSwapchain();
             }
 
@@ -217,8 +213,8 @@ void Renderer::BeginFrame() {
 
         {
             ZoneNamed(waitFrameInFlight, "Wait frame in flight");
-            std::ignore = m_context.GetDevice()->waitForFences(
-                { frame.fence }, vk::True, std::numeric_limits<std::uint64_t>::max());
+            std::ignore = m_context.Device().waitForFences({ frame.fence }, vk::True,
+                                                           std::numeric_limits<std::uint64_t>::max());
         }
 
         // Acquire next image from the swapchain
@@ -227,7 +223,7 @@ void Renderer::BeginFrame() {
             std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
 
         if (result == vk::Result::eErrorOutOfDateKHR) {
-            m_context.GetDevice()->waitIdle();
+            m_context.Device().waitIdle();
             RecreateSwapchain();
 
             std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
@@ -351,7 +347,7 @@ void Renderer::EndFrame() {
 
     cmd->end();
 
-    m_context.GetDevice()->resetFences({ frame.fence });
+    m_context.Device().resetFences({ frame.fence });
 
     vk::SemaphoreSubmitInfo waitInfo { };
     waitInfo.semaphore = frame.imageAvailable;
@@ -368,7 +364,7 @@ void Renderer::EndFrame() {
     finalSubmit.setWaitSemaphoreInfos({ waitInfo });
     finalSubmit.setCommandBufferInfos({ cmdInfo });
     finalSubmit.setSignalSemaphoreInfos({ signalInfo });
-    m_context.GetQueues().graphics->submit2(finalSubmit, frame.fence);
+    m_context.GetQueues().graphics.handle.submit2(finalSubmit, frame.fence);
 
     m_frameIndex = (m_frameIndex + 1) % kFramesInFlight;
 
@@ -377,9 +373,9 @@ void Renderer::EndFrame() {
         presentInfo.setWaitSemaphores(*m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex]);
         presentInfo.setSwapchains({ **m_swapchain });
         presentInfo.setImageIndices({ m_currentImageIndex });
-        const vk::Result result = m_context.GetQueues().present->presentKHR(presentInfo);
+        const vk::Result result = m_context.GetQueues().present.handle.presentKHR(presentInfo);
         if (result == vk::Result::eErrorOutOfDateKHR) {
-            m_context.GetDevice()->waitIdle();
+            m_context.Device().waitIdle();
             RecreateSwapchain();
         } else if (result == vk::Result::eSuboptimalKHR) {
             MarkSwapchainDirty();
@@ -392,7 +388,7 @@ void Renderer::EndFrame() {
 void Renderer::MarkSwapchainDirty() { m_dirtySwapchain = true; }
 
 void Renderer::OnDeviceReset() {
-    m_context.GetDevice()->waitIdle();
+    m_context.Device().waitIdle();
     m_swapchain.Clear();
     m_context.RecreateSurface();
     RecreateSwapchain();
@@ -404,7 +400,7 @@ void Renderer::RecreateSwapchain() {
 
     for (auto i : utils::Range(kFramesInFlight)) {
         m_frames[i].depth =
-            Attachment { *m_context.GetDevice(), m_context.Allocator(),
+            Attachment { m_context.Device(), m_context.Allocator(),
                          ImageCreateInfo { .format = vk::Format::eD32Sfloat,
                                            .extent = vk::Extent3D { m_swapchain.Extent(), 1 },
                                            .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
@@ -439,8 +435,8 @@ Image Renderer::LoadTexture(const std::string& path, const std::string& debugNam
     m_uploadContext.UploadImage({ static_cast<std::byte*>(ramTexture->Pixels()), imageSize },
                                 vramTexture);
 
-    if (m_context.GetDevice().Caps().debugUtils) {
-        m_context.GetDevice()->setDebugUtilsObjectNameEXT(*vramTexture, debugName);
+    if (m_context.Caps().debugUtils) {
+        m_context.Device().setDebugUtilsObjectNameEXT(*vramTexture, debugName);
     }
 
     return vramTexture;

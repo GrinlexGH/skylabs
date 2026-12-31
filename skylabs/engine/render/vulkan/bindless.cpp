@@ -24,8 +24,9 @@ IndexingProperties GetIndexingProperties(const vk::raii::PhysicalDevice& physica
 }
 
 namespace sk::render::vulkan {
-Bindless::Bindless(const Context& context) : m_device(&*context.GetDevice()) {
-    const auto [limits, props] = GetIndexingProperties(context.PhysicalDevice());
+Bindless::Bindless(const vk::raii::PhysicalDevice& physicalDevice, const vk::raii::Device& device)
+    : m_device(&device) {
+    const auto [limits, props] = GetIndexingProperties(physicalDevice);
     const std::uint32_t imageCount = std::min(1024u, props.maxDescriptorSetUpdateAfterBindSampledImages);
     const std::uint32_t samplerCount = 1;
 
@@ -46,8 +47,8 @@ Bindless::Bindless(const Context& context) : m_device(&*context.GetDevice()) {
     std::array bindings { imageBinding, samplerBinding };
 
     vk::DescriptorBindingFlags bindingFlags = vk::DescriptorBindingFlagBits::ePartiallyBound |
-                                       vk::DescriptorBindingFlagBits::eUpdateAfterBind |
-                                       vk::DescriptorBindingFlagBits::eUpdateUnusedWhilePending;
+                                              vk::DescriptorBindingFlagBits::eUpdateAfterBind |
+                                              vk::DescriptorBindingFlagBits::eUpdateUnusedWhilePending;
 
     std::array flags { bindingFlags, bindingFlags };
 
@@ -59,7 +60,7 @@ Bindless::Bindless(const Context& context) : m_device(&*context.GetDevice()) {
     setLayoutInfo.pNext = &flagsCreateInfo;
     setLayoutInfo.flags = vk::DescriptorSetLayoutCreateFlagBits::eUpdateAfterBindPool;
 
-    m_setLayout = vk::raii::DescriptorSetLayout { *context.GetDevice(), setLayoutInfo };
+    m_setLayout = vk::raii::DescriptorSetLayout { *m_device, setLayoutInfo };
 
     // Pool
     vk::DescriptorPoolSize imagePoolSize { };
@@ -77,14 +78,14 @@ Bindless::Bindless(const Context& context) : m_device(&*context.GetDevice()) {
     poolCreateInfo.maxSets = 1;
     poolCreateInfo.flags = vk::DescriptorPoolCreateFlagBits::eUpdateAfterBind;
 
-    m_pool = vk::raii::DescriptorPool { *context.GetDevice(), poolCreateInfo };
+    m_pool = vk::raii::DescriptorPool { *m_device, poolCreateInfo };
 
     // Allocating sets
     vk::DescriptorSetAllocateInfo allocateInfo { };
     allocateInfo.descriptorPool = m_pool;
     allocateInfo.setSetLayouts({ *m_setLayout });
 
-    m_set = context.GetDevice()->allocateDescriptorSets(allocateInfo).back().release();
+    m_set = m_device->allocateDescriptorSets(allocateInfo).back().release();
 }
 
 TextureHandle Bindless::RegisterTexture(const vk::ImageView view) {

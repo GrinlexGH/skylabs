@@ -14,7 +14,7 @@ using SamplerHandle = std::uint32_t;
 class Bindless {
 public:
     explicit Bindless(std::nullptr_t) { }
-    explicit Bindless(const Context& context);
+    explicit Bindless(const vk::raii::PhysicalDevice& physicalDevice, const vk::raii::Device& device);
 
     TextureHandle RegisterTexture(vk::ImageView view);
     SamplerHandle RegisterSampler(vk::Sampler sampler);

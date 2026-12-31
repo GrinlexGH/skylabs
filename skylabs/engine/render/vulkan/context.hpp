@@ -1,35 +1,22 @@
 #pragma once
-#include <cstddef>
 #include <cstdint>
-#include <utility>
+#include <limits>
 
 #include <vk_mem_alloc_raii.hpp>
+#include <vulkan/vulkan_raii.hpp>
 
 #include "skylabs/engine/render/vulkan/os_adapter.hpp"
-#include "skylabs/engine/window.hpp"
 
 namespace sk::render::vulkan {
-class Queue {
-public:
-    explicit Queue(std::nullptr_t) { }
-    explicit Queue(const vk::raii::Device& device, const vk::Queue& queue,
-                   const std::uint32_t familyIndex)
-        : m_handle(device, queue), m_familyIndex(familyIndex) { }
-
-    [[nodiscard]] const vk::raii::Queue& operator*() const noexcept { return m_handle; }
-    [[nodiscard]] const vk::raii::Queue* operator->() const noexcept { return &m_handle; }
-
-    [[nodiscard]] std::uint32_t FamilyIndex() const noexcept { return m_familyIndex; }
-
-private:
-    vk::raii::Queue m_handle { nullptr };
-    std::uint32_t m_familyIndex = 0;
+struct Queue {
+    vk::raii::Queue handle { nullptr };
+    std::uint32_t family = std::numeric_limits<std::uint32_t>::max();
 };
 
 struct Queues {
-    Queue compute { nullptr };
-    Queue graphics { nullptr };
-    Queue present { nullptr };
+    Queue compute;
+    Queue graphics;
+    Queue present;
 };
 
 struct DeviceCaps {
@@ -39,48 +26,36 @@ struct DeviceCaps {
     bool memoryPriority = false;
 };
 
-class Device {
-public:
-    explicit Device(std::nullptr_t) { }
-    explicit Device(vk::raii::Device&& device, const DeviceCaps& caps)
-        : m_handle(std::move(device)), m_caps(caps) { }
-
-    [[nodiscard]] const vk::raii::Device& operator*() const noexcept { return m_handle; }
-    [[nodiscard]] const vk::raii::Device* operator->() const noexcept { return &m_handle; }
-
-    [[nodiscard]] DeviceCaps Caps() const noexcept { return m_caps; }
-
-private:
-    vk::raii::Device m_handle { nullptr };
-    DeviceCaps m_caps;
-};
-
 class Context {
 public:
-    explicit Context(std::nullptr_t) { }
-    explicit Context(const IWindow* window, const IOSAdapter* osAdapter);
+    explicit Context(const IOSAdapter* osAdapter);
+    Context(const Context&) = delete;
+    Context(Context&&) = delete;
+    Context& operator=(const Context&) = delete;
+    Context& operator=(Context&&) = delete;
+    ~Context() = default;
 
-    [[nodiscard]] const IWindow* Window() const noexcept { return m_window; }
     [[nodiscard]] const vk::raii::Instance& Instance() const noexcept { return m_instance; }
     [[nodiscard]] const vk::raii::SurfaceKHR& Surface() const noexcept { return m_surface; }
     [[nodiscard]] const vk::raii::PhysicalDevice& PhysicalDevice() const noexcept {
         return m_physicalDevice;
     }
-
-    [[nodiscard]] const Device& GetDevice() const noexcept { return m_device; }
+    [[nodiscard]] const vk::raii::Device& Device() const noexcept { return m_device; }
+    [[nodiscard]] DeviceCaps Caps() const noexcept { return m_caps; }
     [[nodiscard]] const Queues& GetQueues() const noexcept { return m_queues; }
     [[nodiscard]] const vma::raii::Allocator& Allocator() const noexcept { return m_allocator; }
 
     void RecreateSurface();
 
 private:
-    const IWindow* m_window = nullptr;
     const IOSAdapter* m_osAdapter = nullptr;
+
     vk::raii::Instance m_instance { nullptr };
     vk::raii::DebugUtilsMessengerEXT m_debugUtilsMessenger { nullptr };
     vk::raii::SurfaceKHR m_surface { nullptr };
     vk::raii::PhysicalDevice m_physicalDevice { nullptr };
-    Device m_device { nullptr };
+    vk::raii::Device m_device { nullptr };
+    DeviceCaps m_caps;
     Queues m_queues;
     vma::raii::Allocator m_allocator { nullptr };
 };

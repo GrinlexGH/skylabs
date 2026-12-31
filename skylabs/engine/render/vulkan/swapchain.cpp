@@ -34,21 +34,17 @@ vk::Extent2D SurfaceExtent(const vk::SurfaceCapabilitiesKHR& caps, const sk::IWi
 }
 
 namespace sk::render::vulkan {
-Swapchain::Swapchain(const vk::raii::PhysicalDevice& physicalDevice, const Device& device,
-                     const Queues& queues, const IWindow* window, const vk::raii::SurfaceKHR& surface,
-                     const std::uint32_t imageCount, vk::PresentModeKHR presentMode,
-                     VkSwapchainKHR oldHandle)
-    : m_physicalDevice(&physicalDevice),
-      m_device(&device),
-      m_queues(&queues),
-      m_window(window),
-      m_surface(&surface) {
-    const vk::SurfaceCapabilitiesKHR caps = SurfaceCapabilities(physicalDevice, surface);
-    m_extent = SurfaceExtent(caps, window);
+Swapchain::Swapchain(const Context& ctx, const IWindow* window, const std::uint32_t imageCount,
+                     vk::PresentModeKHR presentMode, VkSwapchainKHR oldHandle)
+    : m_context(&ctx), m_window(window) {
+    const vk::SurfaceCapabilitiesKHR caps =
+        SurfaceCapabilities(m_context->PhysicalDevice(), m_context->Surface());
+    m_extent = SurfaceExtent(caps, m_window);
 
-    vkb::SwapchainBuilder swapchainBuilder { *physicalDevice, **device, *surface,
-                                             queues.graphics.FamilyIndex(),
-                                             queues.present.FamilyIndex() };
+    vkb::SwapchainBuilder swapchainBuilder { *m_context->PhysicalDevice(), *m_context->Device(),
+                                             *m_context->Surface(),
+                                             m_context->GetQueues().graphics.family,
+                                             m_context->GetQueues().present.family };
 
     auto swapchainResult =
         swapchainBuilder.set_old_swapchain(oldHandle)
@@ -74,7 +70,7 @@ Swapchain::Swapchain(const vk::raii::PhysicalDevice& physicalDevice, const Devic
 
     vkb::Swapchain vkbSwapchain = swapchainResult.value();
 
-    m_handle = vk::raii::SwapchainKHR { *device, vkbSwapchain.swapchain };
+    m_handle = vk::raii::SwapchainKHR { m_context->Device(), vkbSwapchain.swapchain };
     m_surfaceFormat = vk::SurfaceFormatKHR { static_cast<vk::Format>(vkbSwapchain.image_format),
                                              static_cast<vk::ColorSpaceKHR>(vkbSwapchain.color_space) };
     m_surfaceTransform = caps.currentTransform;
@@ -86,15 +82,15 @@ Swapchain::Swapchain(const vk::raii::PhysicalDevice& physicalDevice, const Devic
     m_renderFinishedSemaphores.reserve(rawImages.size());
 
     for (auto& image : rawImages) {
-        m_images.emplace_back(*device, image, m_surfaceFormat.format, vk::Extent3D { m_extent, 1 }, 1, 1,
-                              vk::SampleCountFlagBits::e1, vk::ImageViewType::e2D);
-        m_renderFinishedSemaphores.emplace_back(*device, vk::SemaphoreCreateInfo { });
+        m_images.emplace_back(m_context->Device(), image, m_surfaceFormat.format,
+                              vk::Extent3D { m_extent, 1 }, 1, 1, vk::SampleCountFlagBits::e1,
+                              vk::ImageViewType::e2D);
+        m_renderFinishedSemaphores.emplace_back(m_context->Device(), vk::SemaphoreCreateInfo { });
     }
 }
 
 Swapchain::Swapchain(const Swapchain& oldSwapchain, const SwapchainRecreateInfo& recreationInfo)
-    : Swapchain(*oldSwapchain.m_physicalDevice, *oldSwapchain.m_device, *oldSwapchain.m_queues,
-                oldSwapchain.m_window, *oldSwapchain.m_surface,
+    : Swapchain(*oldSwapchain.m_context, oldSwapchain.m_window,
                 recreationInfo.imageCount.value_or(oldSwapchain.m_images.size()),
                 recreationInfo.presentMode.value_or(oldSwapchain.PresentMode()),
                 *oldSwapchain.m_handle) { }
@@ -107,7 +103,8 @@ void Swapchain::Clear() {
 
 bool Swapchain::IsOutdated() const {
     // Is the check too crude?
-    const vk::SurfaceCapabilitiesKHR caps = SurfaceCapabilities(*m_physicalDevice, *m_surface);
+    const vk::SurfaceCapabilitiesKHR caps =
+        SurfaceCapabilities(m_context->PhysicalDevice(), m_context->Surface());
     return !*m_handle || SurfaceExtent(caps, m_window) != m_extent ||
            caps.currentTransform != m_surfaceTransform;
 }

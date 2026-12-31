@@ -18,9 +18,7 @@ struct SwapchainRecreateInfo {
 class Swapchain {
 public:
     explicit Swapchain(std::nullptr_t) { }
-    explicit Swapchain(const vk::raii::PhysicalDevice& physicalDevice, const Device& device,
-                       const Queues& queues, const IWindow* window, const vk::raii::SurfaceKHR& surface,
-                       std::uint32_t imageCount, vk::PresentModeKHR presentMode,
+    explicit Swapchain(const Context& ctx, const IWindow* window, std::uint32_t imageCount, vk::PresentModeKHR presentMode,
                        VkSwapchainKHR oldHandle = VK_NULL_HANDLE);
     explicit Swapchain(const Swapchain& oldSwapchain, const SwapchainRecreateInfo& recreationInfo);
 
@@ -42,11 +40,8 @@ public:
     }
 
 private:
-    const vk::raii::PhysicalDevice* m_physicalDevice = nullptr;
-    const Device* m_device = nullptr;
-    const Queues* m_queues = nullptr;
+    const Context* m_context = nullptr;
     const IWindow* m_window = nullptr;
-    const vk::raii::SurfaceKHR* m_surface = nullptr;
 
     vk::raii::SwapchainKHR m_handle { nullptr };
 
