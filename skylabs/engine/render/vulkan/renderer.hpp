@@ -55,7 +55,7 @@ private:
     const filesystem::Filesystem* m_filesystem;
 
     Context m_context;
-    Swapchain m_swapchain { nullptr };
+    Swapchain m_swapchain;
     bool m_dirtySwapchain = false;
 
     // Frame integrity
@@ -75,7 +75,7 @@ private:
 
     std::array<FrameData, kFramesInFlight> m_frames;
     std::uint32_t m_frameIndex = 0;
-    std::uint32_t m_currentImageIndex = std::numeric_limits<std::uint32_t>::max();
+    AcquiredImage m_finalTarget;
 
     void CreateFrameData();
 

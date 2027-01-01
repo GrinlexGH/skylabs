@@ -1,8 +1,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
-#include <span>
 #include <vector>
 
 #include "skylabs/engine/render/vulkan/context.hpp"
@@ -15,17 +15,29 @@ struct SwapchainRecreateInfo {
     std::optional<vk::PresentModeKHR> presentMode = std::nullopt;
 };
 
+enum class SwapchainStatus : std::uint8_t { eOk, eSuboptimal, eOutOfDate };
+
+struct AcquiredImage {
+    std::uint32_t index = std::numeric_limits<std::uint32_t>::max();
+    const Attachment* image = nullptr;
+    vk::Semaphore renderFinished { nullptr };
+};
+
+struct AcquireResult {
+    SwapchainStatus status = SwapchainStatus::eOutOfDate;
+    AcquiredImage image;
+};
+
 class Swapchain {
 public:
-    explicit Swapchain(std::nullptr_t) { }
-    explicit Swapchain(const Context& ctx, const IWindow* window, std::uint32_t imageCount, vk::PresentModeKHR presentMode,
-                       VkSwapchainKHR oldHandle = VK_NULL_HANDLE);
-    explicit Swapchain(const Swapchain& oldSwapchain, const SwapchainRecreateInfo& recreationInfo);
+    explicit Swapchain(const Context& ctx, const IWindow* window, std::uint32_t desiredImageCount,
+                       vk::PresentModeKHR desiredPresentMode);
 
-    [[nodiscard]] const vk::raii::SwapchainKHR& operator*() const noexcept { return m_handle; }
-    [[nodiscard]] const vk::raii::SwapchainKHR* operator->() const noexcept { return &m_handle; }
+    [[nodiscard]] AcquireResult AcquireNextImage(vk::Semaphore imageAvailable) const;
+    [[nodiscard]] SwapchainStatus Present(const AcquiredImage& presentImage) const;
 
     void Clear();
+    void Recreate(SwapchainRecreateInfo override = { });
 
     [[nodiscard]] bool IsOutdated() const;
 
@@ -34,16 +46,17 @@ public:
     [[nodiscard]] vk::Extent2D Extent() const { return m_extent; }
     [[nodiscard]] vk::PresentModeKHR PresentMode() const { return m_presentMode; }
 
-    [[nodiscard]] std::span<Attachment> Images() { return m_images; }
-    [[nodiscard]] std::span<vk::raii::Semaphore> RenderFinishedSemaphores() {
-        return m_renderFinishedSemaphores;
-    }
-
 private:
+    void CreateSwapchain(const std::uint32_t desiredImageCount, vk::PresentModeKHR desiredPresentMode,
+                         VkSwapchainKHR oldHandle);
+
     const Context* m_context = nullptr;
     const IWindow* m_window = nullptr;
 
     vk::raii::SwapchainKHR m_handle { nullptr };
+
+    std::uint32_t m_desiredImageCount = std::numeric_limits<std::uint32_t>::max();
+    vk::PresentModeKHR m_desiredPresentMode { };
 
     vk::SurfaceFormatKHR m_surfaceFormat { };
     vk::SurfaceTransformFlagsKHR m_surfaceTransform;

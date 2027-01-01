@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -29,10 +30,9 @@
 #include "skylabs/engine/render/vulkan/command_buffer.hpp"
 #include "skylabs/engine/render/vulkan/graphics_pipeline.hpp"
 #include "skylabs/engine/render/vulkan/image.hpp"
+#include "skylabs/engine/render/vulkan/swapchain.hpp"
 #include "skylabs/engine/utils.hpp"
 #include "skylabs/engine/window.hpp"
-
-#include "vulkan/vulkan.hpp"
 
 namespace {
 struct TexturePush {
@@ -99,9 +99,9 @@ void Renderer::UploadContext::UploadImage(std::span<const std::byte> pixels, con
 
 Renderer::Renderer(const IWindow* const window, const IOSAdapter* const osAdapter,
                    const filesystem::Filesystem& filesystem)
-    : m_filesystem(&filesystem), m_context(osAdapter) {
-    m_swapchain = Swapchain { m_context, window, 3, vk::PresentModeKHR::eMailbox };
-
+    : m_filesystem(&filesystem),
+      m_context(osAdapter),
+      m_swapchain(m_context, window, 3, vk::PresentModeKHR::eMailbox) {
     m_uploadContext = UploadContext { m_context };
 
     // Frame synchronization
@@ -218,24 +218,23 @@ void Renderer::BeginFrame() {
         }
 
         // Acquire next image from the swapchain
-        vk::Result result;
-        std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
-            std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
+        const auto [status, image] = m_swapchain.AcquireNextImage(frame.imageAvailable);
+        m_finalTarget = image;
 
-        if (result == vk::Result::eErrorOutOfDateKHR) {
+        if (status == SwapchainStatus::eOutOfDate) {
             m_context.Device().waitIdle();
             RecreateSwapchain();
 
-            std::tie(result, m_currentImageIndex) = m_swapchain->acquireNextImage(
-                std::numeric_limits<std::uint64_t>::max(), frame.imageAvailable);
+            const auto [statusTry2, imageTry2] = m_swapchain.AcquireNextImage(frame.imageAvailable);
+            m_finalTarget = imageTry2;
 
             // If we still can't restore the swapchain, simply skip the frame
-            if (result == vk::Result::eErrorOutOfDateKHR) {
+            if (statusTry2 == SwapchainStatus::eOutOfDate) {
                 return;
-            } else if (result == vk::Result::eSuboptimalKHR) {
+            } else if (statusTry2 == SwapchainStatus::eSuboptimal) {
                 MarkSwapchainDirty();
             }
-        } else if (result == vk::Result::eSuboptimalKHR) {
+        } else if (status == SwapchainStatus::eSuboptimal) {
             MarkSwapchainDirty();
         }
     } catch (const vk::SurfaceLostKHRError&) {
@@ -246,8 +245,8 @@ void Renderer::BeginFrame() {
     const auto& cmd = frame.cmd;
     frame.cmdPool.reset();
     cmd->begin({ vk::CommandBufferUsageFlagBits::eOneTimeSubmit });
-    cmd.PipelineBarrier({ ImageBarrier { .image = m_swapchain.Images()[m_currentImageIndex],
-                                         .range = m_swapchain.Images()[m_currentImageIndex].FullRange(),
+    cmd.PipelineBarrier({ ImageBarrier { .image = *m_finalTarget.image,
+                                         .range = m_finalTarget.image->FullRange(),
                                          .oldUsage = Usage::eSwapchainAcquire,
                                          .newUsage = Usage::eColorAttachment },
                           ImageBarrier { .image = frame.depth,
@@ -287,7 +286,7 @@ void Renderer::Draw(const glm::mat4 view, const float fov, float /*deltatime*/) 
 
     // Render frame
     const auto& cmd = frame.cmd;
-    const auto& swapchainImage = m_swapchain.Images()[m_currentImageIndex];
+    const auto& swapchainImage = *m_finalTarget.image;
 
     vk::RenderingAttachmentInfo colorAttachmentInfo { };
     colorAttachmentInfo.imageView = *swapchainImage.View();
@@ -340,8 +339,8 @@ void Renderer::EndFrame() {
     auto& frame = m_frames[m_frameIndex];
 
     const auto& cmd = frame.cmd;
-    cmd.PipelineBarrier({ ImageBarrier { .image = m_swapchain.Images()[m_currentImageIndex],
-                                         .range = m_swapchain.Images()[m_currentImageIndex].FullRange(),
+    cmd.PipelineBarrier({ ImageBarrier { .image = *m_finalTarget.image,
+                                         .range = m_finalTarget.image->FullRange(),
                                          .oldUsage = Usage::eColorAttachment,
                                          .newUsage = Usage::ePresent } });
 
@@ -354,7 +353,7 @@ void Renderer::EndFrame() {
     waitInfo.stageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput;
 
     vk::SemaphoreSubmitInfo signalInfo { };
-    signalInfo.semaphore = *m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex];
+    signalInfo.semaphore = m_finalTarget.renderFinished;
     signalInfo.stageMask = vk::PipelineStageFlagBits2::eAllCommands;
 
     vk::CommandBufferSubmitInfo cmdInfo { };
@@ -369,15 +368,11 @@ void Renderer::EndFrame() {
     m_frameIndex = (m_frameIndex + 1) % kFramesInFlight;
 
     try {
-        vk::PresentInfoKHR presentInfo { };
-        presentInfo.setWaitSemaphores(*m_swapchain.RenderFinishedSemaphores()[m_currentImageIndex]);
-        presentInfo.setSwapchains({ **m_swapchain });
-        presentInfo.setImageIndices({ m_currentImageIndex });
-        const vk::Result result = m_context.GetQueues().present.handle.presentKHR(presentInfo);
-        if (result == vk::Result::eErrorOutOfDateKHR) {
+        const SwapchainStatus status = m_swapchain.Present(m_finalTarget);
+        if (status == SwapchainStatus::eOutOfDate) {
             m_context.Device().waitIdle();
             RecreateSwapchain();
-        } else if (result == vk::Result::eSuboptimalKHR) {
+        } else if (status == SwapchainStatus::eSuboptimal) {
             MarkSwapchainDirty();
         }
     } catch (const vk::SurfaceLostKHRError&) {
@@ -396,7 +391,7 @@ void Renderer::OnDeviceReset() {
 }
 
 void Renderer::RecreateSwapchain() {
-    m_swapchain = Swapchain { m_swapchain, { } };
+    m_swapchain.Recreate();
 
     for (auto i : utils::Range(kFramesInFlight)) {
         m_frames[i].depth =

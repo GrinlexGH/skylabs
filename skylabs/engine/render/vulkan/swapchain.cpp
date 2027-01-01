@@ -34,12 +34,73 @@ vk::Extent2D SurfaceExtent(const vk::SurfaceCapabilitiesKHR& caps, const sk::IWi
 }
 
 namespace sk::render::vulkan {
-Swapchain::Swapchain(const Context& ctx, const IWindow* window, const std::uint32_t imageCount,
-                     vk::PresentModeKHR presentMode, VkSwapchainKHR oldHandle)
+Swapchain::Swapchain(const Context& ctx, const IWindow* window, const std::uint32_t desiredImageCount,
+                     vk::PresentModeKHR desiredPresentMode)
     : m_context(&ctx), m_window(window) {
+    CreateSwapchain(desiredImageCount, desiredPresentMode, VK_NULL_HANDLE);
+}
+
+AcquireResult Swapchain::AcquireNextImage(const vk::Semaphore imageAvailable) const {
+    const auto [result, index] =
+        m_handle.acquireNextImage(std::numeric_limits<std::uint64_t>::max(), imageAvailable);
+
+    SwapchainStatus status = SwapchainStatus::eOk;
+    if (result == vk::Result::eErrorOutOfDateKHR) {
+        status = SwapchainStatus::eOutOfDate;
+        return { status, { } };
+    }
+
+    if (result == vk::Result::eSuboptimalKHR) {
+        status = SwapchainStatus::eSuboptimal;
+    }
+
+    return { status, { index, &m_images[index], m_renderFinishedSemaphores[index] } };
+}
+
+SwapchainStatus Swapchain::Present(const AcquiredImage& presentImage) const {
+    vk::PresentInfoKHR presentInfo { };
+    presentInfo.setWaitSemaphores({ presentImage.renderFinished });
+    presentInfo.setSwapchains({ m_handle });
+    presentInfo.setImageIndices({ presentImage.index });
+    const vk::Result result = m_context->GetQueues().present.handle.presentKHR(presentInfo);
+
+    if (result == vk::Result::eErrorOutOfDateKHR) {
+        return SwapchainStatus::eOutOfDate;
+    }
+
+    if (result == vk::Result::eSuboptimalKHR) {
+        return SwapchainStatus::eSuboptimal;
+    }
+
+    return SwapchainStatus::eOk;
+}
+
+void Swapchain::Clear() {
+    m_images.clear();
+    m_handle.clear();
+    m_renderFinishedSemaphores.clear();
+}
+
+void Swapchain::Recreate(SwapchainRecreateInfo override) {
+    CreateSwapchain(override.imageCount.value_or(m_desiredImageCount),
+                    override.presentMode.value_or(m_desiredPresentMode), *m_handle);
+}
+
+bool Swapchain::IsOutdated() const {
+    // Is the check too crude?
+    const auto caps = SurfaceCapabilities(m_context->PhysicalDevice(), m_context->Surface());
+    return !*m_handle || SurfaceExtent(caps, m_window) != m_extent ||
+           caps.currentTransform != m_surfaceTransform;
+}
+
+void Swapchain::CreateSwapchain(const std::uint32_t desiredImageCount,
+                                vk::PresentModeKHR desiredPresentMode, VkSwapchainKHR oldHandle) {
+    m_desiredImageCount = desiredImageCount;
+    m_desiredPresentMode = desiredPresentMode;
+
     const vk::SurfaceCapabilitiesKHR caps =
         SurfaceCapabilities(m_context->PhysicalDevice(), m_context->Surface());
-    m_extent = SurfaceExtent(caps, m_window);
+    vk::Extent2D desiredExtent = SurfaceExtent(caps, m_window);
 
     vkb::SwapchainBuilder swapchainBuilder { *m_context->PhysicalDevice(), *m_context->Device(),
                                              *m_context->Surface(),
@@ -52,23 +113,26 @@ Swapchain::Swapchain(const Context& ctx, const IWindow* window, const std::uint3
                 vk::SurfaceFormatKHR { vk::Format::eR8G8B8A8Srgb, vk::ColorSpaceKHR::eSrgbNonlinear })
             .add_fallback_format(
                 vk::SurfaceFormatKHR { vk::Format::eB8G8R8A8Srgb, vk::ColorSpaceKHR::eSrgbNonlinear })
-            .set_desired_present_mode(static_cast<VkPresentModeKHR>(presentMode))
+            .set_desired_present_mode(static_cast<VkPresentModeKHR>(desiredPresentMode))
             .add_fallback_present_mode(static_cast<VkPresentModeKHR>(vk::PresentModeKHR::eMailbox))
             .add_fallback_present_mode(static_cast<VkPresentModeKHR>(vk::PresentModeKHR::eFifo))
             .use_default_image_usage_flags()
-            .set_desired_extent(m_extent.width, m_extent.height)
-            .set_desired_min_image_count(imageCount)
+            .set_desired_extent(desiredExtent.width, desiredExtent.height)
+            .set_desired_min_image_count(desiredImageCount)
             .set_pre_transform_flags(static_cast<VkSurfaceTransformFlagBitsKHR>(caps.currentTransform))
             .build();
 
     if (!swapchainResult) {
         const std::string message =
-            fmt::format("Failed to create vulkan device ({}): {}", swapchainResult.error().message(),
+            fmt::format("Failed to create vulkan swapchain ({}): {}", swapchainResult.error().message(),
                         fmt::join(swapchainResult.detailed_failure_reasons(), "; "));
         throw std::runtime_error { message };
     }
 
     vkb::Swapchain vkbSwapchain = swapchainResult.value();
+
+    m_images.clear();
+    m_renderFinishedSemaphores.clear();
 
     m_handle = vk::raii::SwapchainKHR { m_context->Device(), vkbSwapchain.swapchain };
     m_surfaceFormat = vk::SurfaceFormatKHR { static_cast<vk::Format>(vkbSwapchain.image_format),
@@ -87,25 +151,5 @@ Swapchain::Swapchain(const Context& ctx, const IWindow* window, const std::uint3
                               vk::ImageViewType::e2D);
         m_renderFinishedSemaphores.emplace_back(m_context->Device(), vk::SemaphoreCreateInfo { });
     }
-}
-
-Swapchain::Swapchain(const Swapchain& oldSwapchain, const SwapchainRecreateInfo& recreationInfo)
-    : Swapchain(*oldSwapchain.m_context, oldSwapchain.m_window,
-                recreationInfo.imageCount.value_or(oldSwapchain.m_images.size()),
-                recreationInfo.presentMode.value_or(oldSwapchain.PresentMode()),
-                *oldSwapchain.m_handle) { }
-
-void Swapchain::Clear() {
-    m_images.clear();
-    m_handle.clear();
-    m_renderFinishedSemaphores.clear();
-}
-
-bool Swapchain::IsOutdated() const {
-    // Is the check too crude?
-    const vk::SurfaceCapabilitiesKHR caps =
-        SurfaceCapabilities(m_context->PhysicalDevice(), m_context->Surface());
-    return !*m_handle || SurfaceExtent(caps, m_window) != m_extent ||
-           caps.currentTransform != m_surfaceTransform;
 }
 }
